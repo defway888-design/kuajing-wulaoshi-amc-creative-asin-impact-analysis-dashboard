@@ -1,0 +1,6 @@
+interface:
+  display_name: "跨境吴老师 AMC 多变体广告投放分析看板 Skill"
+  short_description: "先验证 Creative ASIN 报表，再按固定口径生成多变体投放分析看板"
+  default_prompt: "使用 $kuajing-wulaoshi-amc-creative-asin-impact-analysis-dashboard，提示我上传 Creative ASIN impact analysis 报表，验证通过后计算并生成固定格式看板。"
+policy:
+  allow_implicit_invocation: true
