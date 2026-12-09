@@ -4,6 +4,7 @@ import argparse
 import base64
 import csv
 import hashlib
+from html import escape
 import io
 import json
 import math
@@ -18,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ("asin_in_creative", "asin_purchased", "occurrences")
 MAX_SAFE = 2**53 - 1
 TITLE = "Creative ASIN impact analysis 多变体广告投放分析看板"
+STATIC_KEYS = ("kpi_occurrences", "kpi_rows", "kpi_asins", "kpi_inbound", "winner_asin", "winner_context",
+               "winner_score", "all_label", "rank_bars", "zero_guide", "scatter_wide", "scatter_mobile",
+               "detail_summary", "visible_count", "table_rows", "rounding_note", "source_foot")
 
 class GateError(ValueError):
     pass
@@ -34,6 +38,7 @@ def load_bundle(root=ROOT):
     if not isinstance(manifest, dict) or not isinstance(manifest.get("version"), str):
         raise GateError("包清单格式无效。")
     needed = {"scripts/creative_asin_dashboard.py", "assets/dashboard_template.html", "assets/header_logo.jpg",
+              "assets/dashboard_interactions.js",
               "SKILL.md", "agents/openai.yaml", "references/data-contract.md", "references/layout-contract.md"}
     hashes = manifest.get("sha256", {})
     if not isinstance(hashes, dict) or not needed.issubset(hashes):
@@ -50,7 +55,9 @@ def load_bundle(root=ROOT):
             raise GateError(f"完整性校验失败：{name}；请恢复原始 Skill 包。")
         files[name] = content
     template = files["assets/dashboard_template.html"].decode("utf-8")
-    if any(template.count(t) != 1 for t in ("__DASHBOARD_DATA__", "__HEADER_LOGO_DATA__")):
+    tokens = ["__DASHBOARD_DATA__", "__HEADER_LOGO_DATA__", "__DASHBOARD_SCRIPT__"]
+    tokens.extend("__STATIC_" + key.upper() + "__" for key in STATIC_KEYS)
+    if any(template.count(t) != 1 for t in tokens):
         raise GateError("固定模板的数据插槽无效。")
     return {"manifest": manifest, "fingerprint": digest(raw), "files": files, "template": template}
 
@@ -236,15 +243,106 @@ def chart_scales(records):
             "inbound_min": y_min, "inbound_max": y_max, "inbound_ticks": ticks,
             "has_zero": any(r["inbound"] == 0 for r in records)}
 
+def number_text(value):
+    return format(value, ",")
+
+def detail_text(record):
+    d = record["display"]
+    return (f'{record["asin"]}\n同购率 {d["sr"]} × 50% = {d["sr_weight3"]}'
+            f'\n承接贡献度 {d["contribution"]} × 50% = {d["contribution_weight3"]}'
+            f'\n加权得分 {d["score3"]} · 承接量 {number_text(record["inbound"])} 次')
+
+def static_scatter(data, width, height):
+    """Use the same data scales as the interactive SVG; render before JavaScript."""
+    c, records = data["chart"], data["records"]
+    left, top = (48 if width < 400 else 60), 24
+    w, h = width - left - 22, height - top - 57
+    bottom, zero_gap = top + h, 24 if c["has_zero"] else 0
+    def x(value):
+        return left + value / c["sr_max"] * w
+    def y(value):
+        return bottom if value == 0 else top + h - zero_gap - (
+            (math.log(value) - math.log(c["inbound_min"])) /
+            (math.log(c["inbound_max"]) - math.log(c["inbound_min"])) * (h - zero_gap))
+    def element(tag, attributes, text=""):
+        attrs = " ".join(f'{key}="{escape(str(value), quote=True)}"' for key, value in attributes.items())
+        return f'<{tag} {attrs}>{escape(str(text))}</{tag}>'
+    parts = [element("text", {"x": left, "y": 13, "class": "axis-title"},
+                     "承接数量（次，0 单独展示）" if c["has_zero"] else "承接数量（次，对数刻度）")]
+    limit = 5 if width < 400 else 8
+    ticks = [v for i, v in enumerate(c["inbound_ticks"])
+             if len(c["inbound_ticks"]) <= limit or i % math.ceil(len(c["inbound_ticks"]) / limit) == 0]
+    for tick in ([0] if c["has_zero"] else []) + ticks:
+        label = (format(tick, ".0e").replace("e+0", "e").replace("e+", "e") if tick >= 10**9 else
+                 f"{tick/10**6:g}M" if tick >= 10**6 else f"{tick/1000:g}k" if tick >= 100000 else number_text(tick))
+        parts.extend([element("line", {"x1": left, "y1": y(tick), "x2": left+w, "y2": y(tick), "class": "grid"}),
+                      element("text", {"x": left-9, "y": y(tick)+4, "text-anchor": "end"}, label)])
+    for i in range(6):
+        tick = i * c["sr_max"] / 5
+        parts.extend([element("line", {"x1": x(tick), "y1": top, "x2": x(tick), "y2": bottom, "class": "grid"}),
+                      element("text", {"x": x(tick), "y": bottom+20, "text-anchor": "middle"}, f"{tick:g}")])
+    parts.extend([element("line", {"x1": left, "y1": top, "x2": left, "y2": bottom, "class": "axis"}),
+                  element("line", {"x1": left, "y1": bottom, "x2": left+w, "y2": bottom, "class": "axis"}),
+                  element("text", {"x": left+w/2, "y": height-7, "text-anchor": "middle", "class": "axis-title"}, "同购率 SR（%）")])
+    for r in reversed(records):
+        parts.append(f'<g class="point{" top" if r["rank"] == 1 else ""}" data-asin="{escape(r["asin"], quote=True)}">')
+        parts.append(element("title", {}, detail_text(r)))
+        parts.append(element("circle", {"cx": x(r["sr"]), "cy": y(r["inbound"]), "r": 14, "fill": "transparent"}))
+        parts.append(element("circle", {"cx": x(r["sr"]), "cy": y(r["inbound"]), "r": 8 if r["rank"] <= 3 else 6, "class": "dot"}))
+        parts.append("</g>")
+    for r in records[:3]:
+        label = r["asin"] if width >= 680 and len(r["asin"]) <= 14 else f'#{r["rank"]}'
+        anchor = "start" if x(r["sr"]) - (110 if width >= 680 else 35) < left else "end"
+        parts.append(element("text", {"x": x(r["sr"])+(11 if anchor == "start" else -11),
+                                      "y": max(top+12, y(r["inbound"])-11), "text-anchor": anchor, "class": "top-label"}, label))
+    return "".join(parts)
+
+def static_slots(data):
+    stats, records = data["stats"], data["records"]
+    winner, bars, rows = records[0], [], []
+    for r in records:
+        asin, display = escape(r["asin"], quote=True), r["display"]
+        if r["rank"] <= 10:
+            bars.append(f'<div class="bar-row" data-asin="{asin}"><span class="bar-rank">{r["rank"]:02}</span>'
+                        f'<button type="button" class="bar-asin" disabled title="{escape(detail_text(r), quote=True)}">{asin}</button>'
+                        f'<div class="bar-track" aria-hidden="true"><span class="bar-self" style="width:{r["sr"]/2/data["chart"]["score_max"]*100}%"></span>'
+                        f'<span class="bar-in" style="width:{r["contribution"]/2/data["chart"]["score_max"]*100}%"></span></div>'
+                        f'<span class="bar-val">{display["score"]}</span></div>')
+        cells = [("rank", r["rank"]), ("asin", r["asin"]), ("", display["sr"]),
+                 ("", number_text(r["inbound"])), ("", display["contribution"]), ("score", display["score3"])]
+        rows.append(f'<tr data-asin="{asin}">' + "".join(
+            f'<td class="{cls}">{escape(str(value))}</td>' for cls, value in cells) + "</tr>")
+    plain = {
+        "kpi_occurrences": number_text(stats["valid_occurrences"]), "kpi_rows": f'{number_text(stats["valid_rows"])} 条有效记录',
+        "kpi_asins": number_text(stats["asin_count"]), "kpi_inbound": number_text(stats["inbound_total"]),
+        "winner_asin": winner["asin"], "winner_score": winner["display"]["score"],
+        "winner_context": f'同购率 {winner["display"]["sr"]} · 承接 {number_text(winner["inbound"])} 次 · 承接贡献度 {winner["display"]["contribution"]}',
+        "all_label": f'全部 {len(records)}', "detail_summary": f'{len(records)} 个 ASIN · 展开查看完整排名',
+        "visible_count": f'显示 {len(records)} / {len(records)}', "source_foot": f'数据来源：{data["source_name"]}',
+        "zero_guide": '承接量为 0 的 ASIN 单独放在底部 0 刻度，不参与正数对数缩放。' if data["chart"]["has_zero"] else '',
+        "rounding_note": f'排名按未舍入得分、同购率、承接量依次降序确定。承接量合计 {number_text(stats["inbound_total"])}，'
+                         f'承接贡献度未舍入合计 {stats["contribution_total"]:.2f}%；逐行保留两位小数后合计 '
+                         f'{stats["displayed_contribution_total"]:.2f}%，差额来自展示舍入。',
+    }
+    slots = {key: escape(value, quote=True) for key, value in plain.items()}
+    slots.update(rank_bars="".join(bars), table_rows="".join(rows), scatter_wide=static_scatter(data, 1100, 380),
+                 scatter_mobile=static_scatter(data, 300, 290))
+    return {"__STATIC_"+key.upper()+"__": value for key, value in slots.items()}
+
 def render(data, bundle):
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     logo = "data:image/jpeg;base64," + base64.b64encode(bundle["files"]["assets/header_logo.jpg"]).decode("ascii")
-    slots = {"__DASHBOARD_DATA__": payload, "__HEADER_LOGO_DATA__": logo}
-    html = re.sub(r"__DASHBOARD_DATA__|__HEADER_LOGO_DATA__", lambda m: slots[m[0]], bundle["template"])
+    slots = {"__DASHBOARD_DATA__": payload, "__HEADER_LOGO_DATA__": logo,
+             "__DASHBOARD_SCRIPT__": bundle["files"]["assets/dashboard_interactions.js"].decode("utf-8"), **static_slots(data)}
+    html = re.sub("|".join(map(re.escape, slots)), lambda m: slots[m[0]], bundle["template"])
     normalized = re.sub(r'(<script id="dashboardData" type="application/json">).*?(</script>)',
                         lambda m: m[1]+"__DASHBOARD_DATA__"+m[2], html, flags=re.S)
     normalized = re.sub(r'(<img class="header-logo" src=")[^"]*(")',
                         lambda m: m[1]+"__HEADER_LOGO_DATA__"+m[2], normalized)
+    normalized = re.sub(r'(<script id="dashboardInteractions">).*?(</script>)',
+                        lambda m: m[1]+"__DASHBOARD_SCRIPT__"+m[2], normalized, flags=re.S)
+    normalized = re.sub(r'(<!--STATIC:([a-z_]+)-->).*?(<!--/STATIC:\2-->)',
+                        lambda m: m[1]+"__STATIC_"+m[2].upper()+"__"+m[3], normalized, flags=re.S)
     if normalized != bundle["template"] or f"<title>{TITLE}</title>" not in html or f"<h1>{TITLE}</h1>" not in html:
         raise GateError("输出与锁定模板不一致。")
     if re.search(r'<(?:script|link)[^>]+(?:src|href)=["\']https?://', html, re.I):

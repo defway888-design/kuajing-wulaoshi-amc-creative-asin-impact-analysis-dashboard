@@ -11,6 +11,7 @@ import io
 import random
 from fractions import Fraction
 from pathlib import Path
+from html.parser import HTMLParser
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,42 @@ app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 HEADER = "asin_in_creative,asin_purchased,occurrences\n"
 GOOD = HEADER + "B0TEST0001,B0TEST0001,60\nB0TEST0001,B0TEST0002,10\nB0TEST0001,B0TEST0002,10\nB0TEST0001,B0OTHER001,20\nB0TEST0002,B0TEST0002,20\nB0TEST0002,B0TEST0001,20\nB0TEST0003,B0TEST0003,5\nB0TEST0003,B0TEST0002,5\n"
+
+class StaticReport(HTMLParser):
+    """Read report content without executing any script."""
+    def __init__(self, html):
+        super().__init__(convert_charrefs=True)
+        self.ids, self.stack, self.rows, self.current_row, self.cell = {}, [], [], None, None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ('meta', 'img', 'input', 'br', 'hr', 'link'):
+            return
+        self.stack.append((tag, attrs.get('id')))
+        if attrs.get('id'):
+            self.ids[attrs['id']] = ''
+        if tag == 'tr' and any(id == 'tableBody' for _, id in self.stack):
+            self.current_row = []
+        if tag == 'td' and self.current_row is not None:
+            self.cell = ''
+
+    def handle_data(self, data):
+        for _, id in self.stack:
+            if id:
+                self.ids[id] += data
+        if self.cell is not None:
+            self.cell += data
+
+    def handle_endtag(self, tag):
+        if tag == 'td' and self.cell is not None:
+            self.current_row.append(self.cell)
+            self.cell = None
+        if tag == 'tr' and self.current_row is not None:
+            self.rows.append(self.current_row)
+            self.current_row = None
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
 
 class WorkflowTests(unittest.TestCase):
     @classmethod
@@ -155,6 +192,57 @@ class WorkflowTests(unittest.TestCase):
         html = app.render(app.calculate(report, model), self.bundle)
         self.assertNotIn(b"<script>bad()", html)
         self.assertIn(b"\\u003c/script>", html)
+
+    def test_complete_report_exists_without_javascript(self):
+        import re
+        _, report, model = self.inspect()
+        data = app.calculate(report, model)
+        html = app.render(data, self.bundle).decode('utf-8')
+        stripped = re.sub(r'<script\b[^>]*>.*?</script>', '', html, flags=re.S)
+        page = StaticReport(stripped)
+        self.assertEqual(page.ids['kpiOccurrences'], '150')
+        self.assertEqual(page.ids['kpiAsins'], '3')
+        self.assertEqual(page.ids['kpiInbound'], '45')
+        self.assertEqual(page.ids['winnerAsin'], data['records'][0]['asin'])
+        self.assertEqual(page.ids['winnerScore'], data['records'][0]['display']['score'])
+        self.assertEqual(len(page.rows), len(data['records']))
+        for row, r in zip(page.rows, data['records']):
+            self.assertEqual(row, [str(r['rank']), r['asin'], r['display']['sr'], app.number_text(r['inbound']),
+                                   r['display']['contribution'], r['display']['score3']])
+        self.assertEqual(stripped.count('class="dot"'), len(data['records']) * 2)
+
+    def test_static_content_escapes_html_attributes_and_markers(self):
+        import re
+        identifier = '<img src=x onerror=bad()> & <!--/STATIC:table_rows--> __STATIC_WINNER_ASIN__'
+        stream = io.StringIO(newline='')
+        writer = csv.writer(stream)
+        writer.writerow(app.REQUIRED)
+        writer.writerow([identifier, 'B', 1])
+        writer.writerow(['B', identifier, 1])
+        _, report, model = self.inspect(stream.getvalue())
+        html = app.render(app.calculate(report, model), self.bundle).decode('utf-8')
+        stripped = re.sub(r'<script\b[^>]*>.*?</script>', '', html, flags=re.S)
+        self.assertNotIn('<img src=x', stripped)
+        self.assertNotIn('<!--/STATIC:table_rows--> __STATIC_WINNER_ASIN__', stripped)
+        self.assertIn(identifier, [row[1] for row in StaticReport(stripped).rows])
+
+    def test_static_scatter_coordinates_and_complete_rows_for_many_asins(self):
+        import xml.etree.ElementTree as ET
+        identifiers = [f'TEST{i:03}' for i in range(30)]
+        text = HEADER + ''.join(f'{a},{identifiers[(i+1)%30]},{i+1}\n' for i,a in enumerate(identifiers))
+        _, report, model = self.inspect(text)
+        data = app.calculate(report, model)
+        html = app.render(data, self.bundle).decode('utf-8')
+        self.assertEqual(len(StaticReport(html).rows), 30)
+        slots = app.static_slots(data)
+        self.assertEqual(slots['__STATIC_RANK_BARS__'].count('class="bar-row"'), 10)
+        for width, height in ((1100, 380), (300, 290)):
+            svg = ET.fromstring('<svg>' + app.static_scatter(data, width, height) + '</svg>')
+            circles = [e for e in svg.iter('circle') if e.get('class') == 'dot']
+            self.assertEqual(len(circles), 30)
+            for e in circles:
+                self.assertTrue(0 <= float(e.get('cx')) <= width)
+                self.assertTrue(0 <= float(e.get('cy')) <= height)
 
     def test_exact_rounding_and_displayed_total(self):
         _, report, model = self.inspect(HEADER+"A,A,201\nA,B,19799\nB,A,201\nB,B,19799\n")

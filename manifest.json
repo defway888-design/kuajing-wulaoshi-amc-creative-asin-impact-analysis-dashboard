@@ -1,6 +1,6 @@
 {
   "name": "kuajing-wulaoshi-amc-creative-asin-impact-analysis-dashboard",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "brand_name": "跨境吴老师",
   "ownership_notice": "本 Skill 为跨境吴老师专用模板，未经授权不得移除、替换或弱化 Skill 名称、执行提示和页面标题中的跨境吴老师标识。",
   "dashboard_title": "Creative ASIN impact analysis 多变体广告投放分析看板",
@@ -11,17 +11,18 @@
   "sha256": {
     ".gitattributes": "2dcabe3845ff69717d7c168f861754238e7d6a7e1bdc18df727ec3e54d935384",
     ".gitignore": "d50747c06791975f4bd6d25e085aefef0ecefbb2628ee9e03a945e8292cbaaba",
+    "README.md": "9009b8f8f041371b0449ba828a74445e54cec821bf92441a951cd939a45d35d5",
+    "SKILL.md": "088b1f77ca3c4929b84fc83f280e2f22293d5461ed57266786dcffd8bc233b23",
     "agents/openai.yaml": "47622e2e836326ac8e7e7d3a5abd811119ca0726bcde92cacce0692ff609724d",
-    "assets/dashboard_template.html": "34c5b7950168e5c8e36f841fa55aa5c13e3398a6ddab4aa4f3304371db1e6525",
+    "assets/dashboard_interactions.js": "c53dcb9410013597b4a53572f85424b210fa74d5af26470d23e5fdba7468ed14",
+    "assets/dashboard_template.html": "4755d77a0ee226b61fb5957472d29ea4ed9f0034ef8518d9268804c5407815e2",
     "assets/header_logo.jpg": "425889353cd48aefa932a3270d49155b24f87c9b84da1a9b958113890dc4ab62",
-    "README.md": "17e46727d0d02d1d2b0572450e40206283d3f5fd842c0c5682df79c4e5c09ee8",
     "references/data-contract.md": "b2fc37f8430b013b414e48aacebd5db47e62f6937fc7f940e082694e533c0fb6",
-    "references/layout-contract.md": "cc3e2853efe5317e5fd8018f3fdcb84a543577816fe780f46bcd25142279654d",
-    "references/release-audit.md": "4150d43128706ff3c3d6e9aa816748357b62b1b04459470611b52711b14b6479",
-    "scripts/creative_asin_dashboard.py": "f65bd0cc7a4317452c9e75a98d803ef20cb505516a0ecab74244d4694f492043",
-    "SKILL.md": "c8c9b8f864bde04cfb0bb90cf28f21fff1a9670bc7df0a40a056a6071a6d8d35",
-    "tests/test_workflow.py": "a95c19f2f92232e0b04f2145855571e8699d28fa42f4991c55101bedfff5ff56"
+    "references/layout-contract.md": "2e36099d69f3664ed136c81085df5e8a4f46cc3d1980dfccea2e481a37b4e767",
+    "references/release-audit.md": "784fe5643cb8adaac401b37cac22cb7fe6cb68b840a199b34950f02b09235016",
+    "scripts/creative_asin_dashboard.py": "80c05408909391668456636a70c4670207e226ed77fdc6ec2eaf7ee29eb6b40a",
+    "tests/test_workflow.py": "bcc027f4e7b7da50e5a6a30d5a77eed9760e01f1cb88221b160bf1f81e45db93"
   },
   "data_contract_version": "1.0.2",
-  "layout_contract_version": "1.0.2"
+  "layout_contract_version": "1.0.4"
 }

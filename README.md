@@ -11,7 +11,7 @@
 
 - 本次 Creative ASIN impact analysis CSV，至少包含 `asin_in_creative`、`asin_purchased`、`occurrences`；其它列忽略。
 - Python 3.10+，仅使用标准库，无需第三方 Python 包、MCP、其它 Skill 或联网图表库。
-- 开启 JavaScript 的现代浏览器，用于打开最终 HTML。生成文件不依赖发布者电脑路径；模板、品牌图片和程序均已随包提供。
+- 现代浏览器或支持 HTML/SVG 的文件预览器，用于打开最终 HTML。数据和图表随文件保存，脚本可用时启用搜索、排序和点击详情。模板、品牌图片和程序均已随包提供。
 
 ## 首次安装
 
@@ -54,6 +54,7 @@
 - [agents/openai.yaml](agents/openai.yaml)：界面显示名称与启动语。
 - [scripts/creative_asin_dashboard.py](scripts/creative_asin_dashboard.py)：标准库验证和生成程序。
 - [assets/dashboard_template.html](assets/dashboard_template.html)：固定 HTML/CSS/JS 模板。
+- [assets/dashboard_interactions.js](assets/dashboard_interactions.js)：内嵌到 HTML 的兼容交互脚本。
 - [assets/header_logo.jpg](assets/header_logo.jpg)：随包品牌图片。
 - [references/data-contract.md](references/data-contract.md)：数据筛选和评分公式。
 - [references/layout-contract.md](references/layout-contract.md)：版式、交互与运行环境约定。
@@ -63,6 +64,11 @@
 开发自检：在仓库目录运行 `python -I -S tests/test_workflow.py`。普通使用者直接发出上面的启动语即可。
 
 ## 版本更新记录
+
+### v1.0.4｜2026-12-09
+
+- 数据、排名、散点图及完整明细在生成时写入 HTML，增强微信电脑端文件预览兼容性。
+- 交互脚本改用基础语法和 DOM 接口；增加脚本禁用和接口缺失的回归检查。
 
 ### v1.0.3｜2026-12-08
 
