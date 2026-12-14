@@ -15,7 +15,7 @@
 
 ## 首次安装
 
-这是公开仓库，无需提交 GitHub 用户名或接受私有仓库邀请，也无需在聊天中提供密码、Token。复制下面整段指令发送给 Codex：
+这是公开仓库，无需提交 GitHub 用户名或接受私有仓库邀请，也无需在聊天中提供密码、Token。复制下面整段指令发送给你使用的 AI Agent：
 
 ```text
 请从 https://github.com/defway888-design/kuajing-wulaoshi-amc-creative-asin-impact-analysis-dashboard 安装跨境吴老师 AMC 多变体广告投放分析看板 Skill，并告诉我如何启动。
@@ -26,7 +26,7 @@
 ## 启动方式
 
 ```text
-使用 $kuajing-wulaoshi-amc-creative-asin-impact-analysis-dashboard 生成多变体广告投放分析看板。请先让我上传 Creative ASIN impact analysis CSV，验证通过后再计算并生成固定格式看板。
+使用跨境吴老师 AMC 多变体广告投放分析看板 Skill 生成看板。请先让我上传 Creative ASIN impact analysis CSV，验证通过后再计算并生成固定格式看板。
 ```
 
 未附文件时会提示上传；已经提供本次 CSV 时直接验证，不重复索取。多个候选报表且未指明哪份时，会先请你选择。
