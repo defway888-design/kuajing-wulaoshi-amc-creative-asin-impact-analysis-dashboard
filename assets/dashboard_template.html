@@ -6,40 +6,444 @@
   <meta name="color-scheme" content="light">
   <title>Creative ASIN impact analysis 多变体广告投放分析看板</title>
   <style>
-    :root{--canvas:#f8fafd;--surface:#fff;--ink:#111827;--body:#334155;--muted:#64748b;--border:#dbe3ee;--line:#edf2f7;--blue:#2563eb;--cyan:#0891b2;--violet:#7c3aed;--pink:#db2777;--focus:#1a73e8}
-    *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--body);font:14px/1.55 "Microsoft YaHei","Segoe UI",Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}[hidden]{display:none!important}button:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button:disabled{cursor:default}a{color:var(--blue)}
-    .dashboard-header{background:#111827;border-top:4px solid var(--blue);color:#fff}.header-inner{max-width:1320px;margin:0 auto;padding:21px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}.header-logo{display:block;flex:none;width:auto;height:52px;max-width:40%;object-fit:contain;background:#fff;border:1px solid #e5e7eb;border-radius:4px}h1{min-width:0;margin:0;color:#fff;font-size:30px;line-height:1.3;font-weight:700}
-    .canvas{max-width:1320px;margin:0 auto;padding:22px 24px 60px;display:grid;gap:20px;min-width:0}.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;min-width:0;box-shadow:0 2px 8px #0f172a09}.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.kpi{padding:17px 20px 16px;border-top:4px solid var(--accent)}.kpi h2{margin:0 0 12px;font-size:14px;font-weight:600}.metric-info{border:0;background:transparent;color:var(--body);padding:0;text-decoration:underline dotted;text-underline-offset:5px;font-size:inherit;font-weight:inherit;text-align:left;min-height:26px}.kpi .value{overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:10px;font-size:30px;line-height:1.2;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}.kpi .sub{margin-top:8px;color:var(--muted);font-size:12px}.kpi.cyan{--accent:var(--cyan)}.kpi.blue{--accent:var(--blue)}.kpi.violet{--accent:var(--violet)}
-    .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:18px 22px;border-left:4px solid var(--pink)}.eyebrow{color:var(--muted);font-size:12px;font-weight:600}.hero h2{overflow-wrap:anywhere;margin:3px 0 4px;font-size:23px;color:var(--ink);font-weight:700;font-family:Consolas,"Segoe UI",monospace}.hero p{margin:0;color:var(--muted);font-size:12px}.hero-score{text-align:right}.hero-score strong{display:block;font-size:32px;color:var(--pink);line-height:1.2;font-variant-numeric:tabular-nums}.hero-score span{font-size:12px;color:var(--muted)}
-    .analysis{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}.section-head{padding:20px 22px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:18px}.section-title{padding-left:12px;border-left:4px solid var(--blue);min-width:0}.section-head h2{margin:0;font-size:20px;color:var(--ink);font-weight:700;line-height:1.35}.section-head p{margin:4px 0 0;color:var(--muted);font-size:12px}.segmented{display:flex;border:1px solid var(--border);border-radius:6px;padding:2px;gap:4px;background:#f3f6fa;flex:none}.segmented button{border:0;border-radius:4px;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:7px 14px;min-height:38px}.segmented button[aria-pressed="true"]{background:var(--ink);color:white}.chart-body{padding:17px 22px 16px}.legend{display:flex;gap:20px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:12px}.swatch{width:10px;height:10px;display:inline-block;border-radius:2px;margin-right:6px}.rank-chart{max-height:510px;overflow:auto;padding-right:4px;scrollbar-color:#94a3b8 #edf2f7}.bar-row{display:grid;grid-template-columns:28px 140px minmax(0,1fr) 78px;align-items:center;gap:12px;padding:2px 6px;border-bottom:1px solid #f1f3f6;min-height:45px}.bar-row:hover,.bar-row.selected{background:#f0f7ff}.bar-rank{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.bar-asin{min-width:0;overflow:hidden;text-overflow:ellipsis;border:0;background:transparent;text-align:left;padding:8px 0;min-height:40px;color:var(--ink);font-family:Consolas,"Segoe UI",monospace;font-size:13px;font-weight:600;white-space:nowrap}.bar-track{height:14px;display:flex;background:#f0f3f8;border-radius:2px;overflow:hidden}.bar-self{background:var(--blue);height:100%}.bar-in{background:var(--violet);height:100%}.bar-val{text-align:right;font-weight:700;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}.chart-note{margin:12px 0 0;color:var(--muted);font-size:12px}
-    .read-guide{padding:8px 22px 0;color:var(--muted);font-size:12px}.read-guide summary{display:inline-block;cursor:pointer;padding:5px 0;color:var(--blue);text-decoration:underline;text-underline-offset:3px}.read-guide p{margin:3px 0 5px;max-width:900px}.scatter-wrap{padding:8px 20px 16px;min-width:0}.scatter-wrap svg{display:block;width:100%;height:380px}.scatter-wrap text{font:12px "Microsoft YaHei","Segoe UI",sans-serif;fill:var(--muted)}.scatter-wrap .axis-title{font-weight:600;fill:var(--body)}.scatter-wrap .grid{stroke:#e8eef6;stroke-width:1}.scatter-wrap .axis{stroke:#9aa7b5;stroke-width:1}.point{cursor:pointer}.point .dot{fill:var(--cyan);stroke:#fff;stroke-width:2;pointer-events:none}.point.top .dot{fill:var(--pink)}.point.selected .dot,.point:focus-visible .dot{stroke:#111827;stroke-width:3}.point:focus-visible{outline:none}.scatter-wrap .top-label{fill:var(--ink);font-size:12px;font-weight:600;pointer-events:none}.inspector{border-top:1px solid var(--line);padding:16px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:18px;background:#f8fbff;border-radius:0 0 8px 8px}.inspector-title{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.inspector-title strong{max-width:100%;overflow-wrap:anywhere;font-family:Consolas,"Segoe UI",monospace;color:var(--ink);font-size:15px}.inspector-title span{color:var(--muted);font-size:12px}.inspector-values{display:flex;gap:12px 24px;flex-wrap:wrap}.inspector-values span{font-size:12px;color:var(--muted)}.inspector-values b{color:var(--ink);font-variant-numeric:tabular-nums}.quiet-btn{border:1px solid #8792a2;border-radius:5px;background:white;color:var(--body);font-size:12px;padding:7px 10px;min-height:36px;white-space:nowrap}
-    .table-disclosure>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px}.table-disclosure>summary::-webkit-details-marker{display:none}.table-disclosure>summary strong{display:block;font-size:18px;color:var(--ink);font-weight:700}.summary-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}.disclosure-action{flex:none;font-size:13px;color:var(--blue);font-weight:600}.table-disclosure[open]>summary{border-bottom:1px solid var(--line)}.table-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px}.search{border:1px solid #8792a2;background:#fff;border-radius:5px;height:40px;padding:0 11px;width:280px;max-width:100%;color:var(--ink)}.count{color:var(--muted);font-size:12px}.mobile-scroll-note{display:none;margin:0;padding:4px 18px 12px;color:var(--muted);font-size:11px}.table-scroll{overflow:auto;max-height:680px;overscroll-behavior:contain;scrollbar-color:#94a3b8 #edf2f7}.data-table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px;font-variant-numeric:tabular-nums}.data-table thead th{position:sticky;top:0;background:#f2f5fa;z-index:2;padding:10px 18px;text-align:right;border-bottom:1px solid var(--border);color:var(--muted);font-size:12px;white-space:nowrap}.data-table thead th:first-child,.data-table thead th:nth-child(2){text-align:left}.data-table th button{background:none;border:0;color:inherit;padding:4px 0;font-size:inherit;font-weight:700;text-align:inherit}.data-table th button:hover{text-decoration:underline}.data-table th[aria-sort="descending"] button::after{content:" ↓"}.data-table th[aria-sort="ascending"] button::after{content:" ↑"}.data-table tbody td{padding:9px 18px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}.data-table tbody tr:nth-child(even){background:#fcfdff}.data-table tbody tr:hover,.data-table tbody tr.selected{background:#eff8fc}.data-table tbody td:first-child,.data-table tbody td:nth-child(2){text-align:left}.asin{font-family:Consolas,"Segoe UI",monospace;font-weight:600;color:var(--ink)}.data-table .score{font-weight:700;color:var(--cyan)}.data-table .rank{color:var(--muted)}.empty{padding:30px;text-align:center;color:var(--muted)}.table-footnote{margin:0;padding:13px 22px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}.foot{color:var(--muted);font-size:11px;padding:0 2px;overflow-wrap:anywhere}
-    .tooltip{overflow-wrap:anywhere;position:fixed;z-index:50;max-width:min(340px,calc(100vw - 24px));padding:11px 14px;background:#fff;color:var(--ink);border:1px solid #b8c4d3;border-radius:6px;box-shadow:0 4px 18px #11243c20;font-size:12px;line-height:1.7;white-space:pre-line;pointer-events:none}
-    @media(max-width:900px){.kpis{gap:12px}.kpi{padding:14px}.kpi .value{overflow-wrap:anywhere;font-size:27px}.bar-row{grid-template-columns:24px 124px minmax(0,1fr) 70px;gap:8px}}
-    @media(max-width:760px){.header-inner{padding:18px 16px}.canvas{padding:18px 16px 46px;gap:16px}.analysis{gap:16px}.section-head{padding:17px 16px;gap:12px}.section-head h2{font-size:18px}.chart-body{padding:15px 16px}.scatter-wrap{padding:8px 12px 12px}.read-guide{padding-left:16px;padding-right:16px}.table-disclosure>summary{padding:17px 16px}.mobile-scroll-note{display:block}.table-tools{padding:14px 16px}.inspector{padding:15px 16px}}
-    @media(max-width:600px){.kpis{grid-template-columns:1fr}.kpi .value{overflow-wrap:anywhere;font-size:28px}.hero{grid-template-columns:1fr;padding:17px 18px;gap:12px}.hero-score{text-align:left}.hero-score strong{font-size:29px}.section-head{align-items:flex-start;flex-direction:column}.segmented button{min-height:44px}.bar-row{grid-template-columns:20px 106px minmax(0,1fr) 58px;gap:6px;padding-left:0;padding-right:0}.bar-asin{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;min-height:44px}.bar-val{font-size:12px}.bar-track{height:12px}.legend{gap:12px;font-size:11px}.bar-rank{font-size:11px}.scatter-wrap svg{height:290px}.table-disclosure>summary{align-items:flex-start;gap:10px}.table-disclosure>summary strong{font-size:16px}.disclosure-action{font-size:12px;margin-top:3px}.table-tools{flex-wrap:wrap}.search{width:100%;height:44px}.inspector{grid-template-columns:minmax(0,1fr)}.quiet-btn{justify-self:start;min-height:44px}.metric-info{min-height:38px}.table-footnote{padding:12px 16px}}
-    @media(max-width:520px){.header-inner{padding:14px 12px;gap:10px;align-items:flex-start;flex-direction:column}.header-logo{height:42px;max-width:70%}h1{font-size:22px}.canvas{padding:14px 12px 40px}}
-    @media(max-width:360px){.bar-row{grid-template-columns:18px 100px minmax(0,1fr) 52px;gap:4px}.bar-asin{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px}.bar-val{font-size:11px}.chart-body{padding:12px}.legend{gap:8px;font-size:10px}.table-disclosure>summary{flex-direction:column}.section-head{padding:16px 12px}.inspector-values{gap:10px 16px}}
-    .scatter-wrap .static-mobile-scatter,.interactive-note,.when-open{display:none}.enhanced .interactive-note,.table-disclosure[open] .when-open{display:inline}.enhanced .static-note,.table-disclosure[open] .when-closed{display:none}.enhanced .static-mobile-scatter{display:none!important}
-    @media(max-width:600px){body:not(.enhanced) #scatter{display:none}body:not(.enhanced) .static-mobile-scatter{display:block}}
-    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+    :root{
+      --canvas:#f2f5fa;--ink:#12233f;--body:#344867;--muted:#5d708c;--line:#e8edf5;--border:#dce4f0;
+      --blue:#235cda;--cyan:#078b87;--pink:#d52f69;--purple:#7054d9;--focus:#286bea;--soft:#f5f8fc;
+      --same:#099d95;--transfer:#4078ea;--external:#df8c24;
+      --sans:"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;
+      --number:"Segoe UI",Arial,"Microsoft YaHei",sans-serif;
+      --code:Consolas,"SFMono-Regular","Liberation Mono","Microsoft YaHei",monospace;
+      --pad:26px;--space:20px;--radius:15px;--edge:28px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--canvas);color:var(--body);font:14px/1.55 var(--sans);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+    h1,h2,h3,p,dl,dd{margin:0}
+    button,input,select{font:inherit;color:inherit}
+    button,select,summary{cursor:pointer}
+    button:disabled,select:disabled{cursor:default;opacity:1}
+    button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+    [hidden],.interactive-note,.when-open,.enhanced .static-note,details[open] .when-closed{display:none!important}
+    .enhanced .interactive-note,details[open] .when-open{display:inline!important}
+    summary{list-style:none}
+    summary::-webkit-details-marker{display:none}
+    summary::marker{content:""}
+    .icon{width:22px;height:22px;display:block;flex:none;pointer-events:none}
+    .caret{display:inline-block;width:8px;height:8px;border-right:1.8px solid;border-bottom:1.8px solid;transform:translateY(-2px) rotate(45deg)}
+    details[open]>summary .caret{transform:translateY(2px) rotate(225deg)}
+    .header-inner,.canvas{max-width:1352px;margin:auto;padding-inline:var(--edge)}
+    .dashboard-header{background:linear-gradient(108deg,#0b172e 8%,#10244a 70%,#102854);border-top:4px solid #327bff;color:#fff;position:relative;overflow:hidden}
+    .header-inner{position:relative;display:flex;align-items:center;justify-content:space-between;padding-block:19px;gap:22px}
+    .header-art{position:absolute;right:0;top:0;height:100%;width:53%;pointer-events:none}
+    .header-logo{display:block;flex:none;width:auto;height:48px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid #ffffff70}
+    h1{min-width:0;font:700 clamp(22px,2.08vw,30px)/1.35 var(--sans);letter-spacing:-.025em;text-wrap:balance}
+    .canvas,.analysis{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);min-width:0}
+    .canvas{padding-block:24px 38px}
+    .card{min-width:0;background:#fff;border-radius:var(--radius);border:1px solid var(--border);box-shadow:0 3px 10px #203d7306,0 1px 2px #203d7304}
+    .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
+    .kpi{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title art" "value art" "sub art";padding:18px 23px;gap:4px 10px;align-items:center}
+    .kpi h2{grid-area:title;font-size:14px;line-height:1.4;font-weight:600}
+    .metric-info{border:0;background:transparent;padding:0;text-align:left;display:inline-flex;align-items:center;gap:7px;min-height:22px;cursor:default}
+    .metric-info .icon{width:15px;height:15px;color:#8092aa;display:none}
+    .enhanced .metric-info{cursor:help}
+    .enhanced .metric-info .icon{display:block}
+    .enhanced .metric-info:hover,.enhanced .metric-info:focus-visible{color:var(--blue)}
+    .kpi .value{grid-area:value;font:700 35px/1.18 var(--number);color:var(--ink);letter-spacing:-.025em;overflow-wrap:anywhere}
+    .kpi .sub{grid-area:sub;color:var(--muted);font-size:12.5px}
+    .kpi-art{grid-area:art;width:81px;height:81px}
+    .hero{display:grid;grid-template-columns:minmax(210px,1.18fr) minmax(365px,2.04fr) minmax(200px,1fr);align-items:center;gap:20px;padding:19px var(--pad);background:linear-gradient(108deg,#fff9ed 0%,#fff 27%,#fff 72%,#fff6f9 100%)}
+    .winner-name{display:flex;align-items:center;min-width:0;gap:15px}
+    .crown{width:50px;height:52px;flex:none}
+    .winner-name>div{min-width:0}
+    .eyebrow{color:#87530c;font-size:13px;font-weight:600}
+    .hero h2{font:700 23px/1.25 var(--code);color:var(--ink);overflow-wrap:anywhere;letter-spacing:.01em;margin-top:5px}
+    #winnerContext{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;align-self:stretch;align-items:center}
+    #winnerContext>div{padding:0 6px;position:relative;min-width:0}
+    #winnerContext>div:before,#winnerContext>div:last-child:after{content:"";position:absolute;background:var(--border);width:1px;height:75%;left:0;top:13%}
+    #winnerContext>div:last-child:after{left:auto;right:0}
+    dt,.hero-score span{font-size:12.5px;color:var(--muted)}
+    dd{color:var(--ink);font:650 20px/1.25 var(--number);margin-top:5px;overflow-wrap:anywhere}
+    #winnerContext small,.lead-value small{font-size:12px;margin-left:4px;color:var(--muted);font-weight:500}
+    .hero-score{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:3px}
+    .hero-score strong{font:700 31px/1.15 var(--number);letter-spacing:-.025em;color:var(--pink)}
+    .hero-score span{font-size:12px}
+    .section-head,.table-disclosure>summary{padding:22px var(--pad) 18px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+    .section-title,.detail-name{min-width:0;display:flex;align-items:flex-start;gap:11px}
+    .section-title>.icon,.detail-name>.icon{color:var(--blue);margin-top:2px;width:24px;height:24px}
+    .section-head h2,.table-disclosure>summary strong{display:block;font-size:20px;color:var(--ink);font-weight:700;line-height:1.45;letter-spacing:.005em}
+    .section-head p,.summary-hint{display:block;margin:4px 0 0;color:var(--muted);font-size:12.5px}
+    .quiet-btn,.search,.flow-tools select,.disclosure-action{border:1px solid #cfd9e8;border-radius:8px;background:#fff;padding:0 12px;font-size:13px;min-height:37px;color:var(--ink)}
+    .quiet-btn,.disclosure-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+    .quiet-btn .icon{width:15px;height:15px}
+    .quiet-btn:disabled{background:#f7f9fc;border-color:#e4eaf2;color:#7b899e}
+    .quiet-btn:enabled:hover,.flow-tools select:hover,.search:hover,.table-disclosure>summary:hover .disclosure-action{border-color:#94b3ee;color:var(--blue);background:#f6faff}
+    .flow-tools{display:none;gap:16px;align-items:center;min-width:0}
+    .enhanced .flow-tools{display:flex}
+    .flow-tools label{display:flex;gap:8px;align-items:center;color:#455873;font-size:13px;min-width:0;position:relative}
+    .flow-tools select{appearance:none;-webkit-appearance:none;width:144px;max-width:100%;padding-right:28px;font-family:var(--sans)}
+    .flow-tools .caret{position:absolute;right:13px;bottom:13px;pointer-events:none;color:#62748f}
+    .flow-body{padding:0 var(--pad) 16px;--gutter:155px}
+    .legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 46px;background:#f5f8fc;border-radius:9px;padding:12px 16px;color:#455873;font-size:13px}
+    .legend span{display:inline-flex;align-items:center;gap:8px}
+    .legend b{font:650 16px/1.35 var(--number);color:var(--ink);margin-left:2px}
+    .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+    .swatch.self{background:var(--same)}
+    .swatch.cross{background:var(--transfer)}
+    .swatch.outside{background:var(--external)}
+    .flow-captions{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr) var(--gutter);align-items:center;margin:18px 0 6px;color:#52637d;font-size:13px;font-weight:600}
+    .flow-captions>span:first-child{text-align:right;padding-right:22px}
+    .flow-captions>span:last-child{padding-left:22px}
+    .flow-total{display:flex;align-items:center;justify-content:center;gap:14px;min-width:0;margin:0 18px;text-align:center;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+    .flow-total:before,.flow-total:after{content:"";flex:1;height:1px;background:var(--border)}
+    .flow-graph{position:relative;display:grid;grid-template-columns:var(--gutter) minmax(0,1fr) var(--gutter)}
+    .flow-side{position:relative;height:100%;min-width:0}
+    .flow-node{position:absolute;display:block;transform:translateY(-50%);padding:1px 22px 1px 2px;width:100%;text-align:right;color:var(--body);font-size:13px;border:0;background:none;line-height:18px;border-radius:6px;min-height:40px}
+    .flow-side-1 .flow-node{text-align:left;padding:1px 2px 1px 22px}
+    .flow-name,.flow-node strong{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+    .flow-name{font:600 14px/19px var(--code);color:var(--ink)}
+    .flow-node strong{color:#526783;font:500 13px/18px var(--number);margin-top:2px}
+    .flow-node i{display:block;position:absolute;top:50%;transform:translateY(-50%);right:0;min-height:1px;width:9px;background:#3769c9;border-radius:3px 0 0 3px}
+    .flow-side-1 .flow-node i{left:0;right:auto;background:#355b94;border-radius:0 3px 3px 0}
+    .flow-node.ext i{background:var(--external)}
+    .flow-node:enabled:hover,.flow-node:enabled:focus-visible,.flow-node.lit{background:#eef5ff}
+    .flow-node:enabled:hover .flow-name,.flow-node:enabled:focus-visible .flow-name{color:var(--blue)}
+    .flow-svg{display:block;width:100%;height:100%;min-width:0;overflow:visible}
+    .flow-band{fill:var(--transfer);fill-opacity:.34;transition:fill-opacity .12s}
+    .flow-band.self{fill:var(--same);fill-opacity:.61}
+    .flow-band.outside{fill:var(--external);fill-opacity:.72}
+    .flow-band.cross{fill:url(#crossInk) #4078ea}
+    .flow-band.self{fill:url(#selfInk) #099d95}
+    .flow-band.outside{fill:url(#outsideInk) #df8c24}
+    .flow-graph.tracing .flow-band{fill-opacity:.05}
+    .flow-graph.tracing .flow-band.lit{fill-opacity:.88}
+    .flow-tips{padding:12px 0 0;margin-top:10px;color:var(--muted);font-size:12.5px;line-height:1.75;display:flex;align-items:flex-start;gap:9px}
+    .flow-tips .icon{height:16px;width:16px;margin-top:3px;color:#6783ab}
+    .flow-tips>div{overflow-wrap:anywhere}
+    #flowRule{color:#435874}
+    #flowExpand{border:0;padding:6px 0 0;background:none;font-size:13px;color:var(--blue);font-weight:600}
+    #flowDetail{border-top:1px solid var(--line)}
+    #flowDetail summary{padding:15px var(--pad);color:var(--blue);font-size:14px;font-weight:600;display:flex;gap:9px;align-items:center}
+    #flowDetail summary .icon{width:18px;height:18px}
+    #flowDetail summary .caret{margin-left:auto;margin-right:5px}
+    #flowCount{color:var(--muted);font-size:12px;font-weight:500;background:#f1f5fa;border-radius:5px;padding:2px 9px}
+    #flowDetail summary:hover{background:#f7faff;border-radius:0 0 var(--radius) var(--radius)}
+    .read-guide{padding:0 var(--pad);color:var(--muted);font-size:13px}
+    .read-guide summary{display:flex;align-items:center;gap:7px;color:var(--blue);width:fit-content;min-height:32px}
+    .read-guide .icon{width:16px;height:16px}
+    .read-guide p{margin:0 0 10px;background:var(--soft);border-radius:9px;padding:12px 16px;line-height:1.8}
+    .scatter-wrap{padding:6px 20px 18px;min-width:0}
+    .scatter-wrap svg{display:block;width:100%;height:380px}
+    .scatter-wrap .static-mobile-scatter{display:none}
+    .scatter-wrap text{font:12px var(--sans);fill:var(--muted)}
+    .scatter-wrap .axis-title{font-weight:600;fill:#445978}
+    .scatter-wrap .grid{stroke:#dbe3ef;stroke-width:1;stroke-dasharray:4 4}
+    .scatter-wrap .axis{stroke:#a9b8ca;stroke-width:1}
+    .point{cursor:pointer}
+    .point .dot{fill:#208fa0;stroke:#fff;stroke-width:1.75;pointer-events:none}
+    .point.top .dot{fill:var(--pink)}
+    .point.top circle:first-of-type{fill:#df427524}
+    .point:focus-visible{outline:none}
+    .point:hover .dot,.point.selected .dot,.point:focus-visible .dot{stroke:#12233f;stroke-width:2.5}
+    .scatter-wrap .top-label{fill:var(--ink);font:600 13px var(--code);pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+    .inspector{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--soft);border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);padding:16px var(--pad)}
+    .inspector-title,.inspector-values{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;font-size:13px;color:var(--muted)}
+    .inspector-title{gap:14px;margin-bottom:8px}
+    .inspector-title strong{font:700 16px var(--code);color:var(--ink);overflow-wrap:anywhere}
+    .inspector-values b{color:var(--ink)}
+    .tooltip{overflow-wrap:anywhere;position:fixed;z-index:50;max-width:min(350px,calc(100vw - 24px));padding:12px 15px;background:#11233f;color:#f6faff;border:1px solid #223c60;border-radius:10px;box-shadow:0 6px 24px #162d5340;font-size:13px;line-height:1.75;white-space:pre-line;pointer-events:none}
+    .scores-only{min-width:178px}
+    .scores-only div{display:flex;justify-content:space-between;gap:18px;line-height:1.95;color:#d6e4f9}
+    .scores-only div b{color:#fff}
+    .scores-only div:last-child{border-top:1px solid #354966;padding-top:5px;margin-top:5px;font-weight:600}
+    .scores-only div:last-child b{color:#82e6dc}
+    .lead-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 var(--pad) var(--pad);gap:18px}
+    .lead-side{--lead:#087f79;--rule:#cee9e7;min-width:0;padding:19px 22px;background:linear-gradient(115deg,#edf9f8,#f6fcfb);border:1px solid var(--rule);border-radius:12px}
+    .lead-side+.lead-side{--lead:#275dc7;--rule:#d8e4f8;background:linear-gradient(115deg,#eef4ff,#f6f9ff)}
+    .lead-side h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--lead);margin:0}
+    .lead-side h3:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lead)}
+    .lead-item+.lead-item{margin-top:15px;padding-top:12px;border-top:1px solid var(--rule)}
+    .lead-main{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin:3px 0 16px}
+    .lead-asin{font:700 21px/1.4 var(--code);color:var(--ink);overflow-wrap:anywhere}
+    .lead-value{font:700 29px/1.25 var(--number);color:var(--lead);letter-spacing:-.025em;overflow-wrap:anywhere}
+    .lead-side dl{padding-top:13px;border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .lead-side dd{font-size:17px}
+    .table-disclosure>summary{padding-block:20px}
+    .disclosure-action{flex:none;color:var(--blue);font-weight:600;gap:12px;border-color:#d4e1f7;background:#f5f9ff;padding-inline:16px}
+    .table-disclosure[open]>summary{border-bottom:1px solid var(--line)}
+    .table-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px var(--pad)}
+    .search{height:40px;width:280px;max-width:100%}
+    .search:disabled{display:none}
+    .count{font-size:13px;color:var(--muted)}
+    .mobile-scroll-note{display:none;margin:0;padding:0 var(--pad) 12px;color:var(--muted);font-size:12px}
+    .table-scroll,.flow-scroll{overflow:auto;max-height:615px;overscroll-behavior:contain;scrollbar-color:#a4b6d1 #edf2f7}
+    .flow-scroll{max-height:430px;border-radius:0 0 var(--radius) var(--radius)}
+    table{width:100%;min-width:775px;border-collapse:separate;border-spacing:0}
+    th,td{padding:11px var(--pad);text-align:right;font-size:14px;border-bottom:1px solid var(--line)}
+    th{position:sticky;top:0;background:#f1f5fb;z-index:2;color:#495e7e;font-size:13px;white-space:nowrap}
+    .data-table tr>*:nth-child(-n+2),.flow-table tr>*:nth-child(-n+3){text-align:left}
+    th button{background:none;border:0;padding:4px 0;font-size:inherit;font-weight:600;text-align:inherit}
+    th button:enabled:hover,th[aria-sort]{color:var(--blue)}
+    th[aria-sort="descending"] button::after{content:" ↓"}
+    th[aria-sort="ascending"] button::after{content:" ↑"}
+    tbody tr:nth-child(even){background:#f9fbfe}
+    tbody tr:hover,tbody tr.selected{background:#edf5ff}
+    .asin,.flow-table tr>td:nth-child(-n+2){font:600 14px var(--code);color:var(--ink)}
+    .score{font-weight:700;color:var(--blue)}
+    .rank{color:var(--muted);font-weight:600}
+    .flow-table .swatch{margin-right:8px}
+    .flow-table td{font-size:13px;white-space:nowrap}
+    .empty{padding:30px;text-align:center;color:var(--muted)}
+    .table-footnote{padding:13px var(--pad);font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+    .foot{font-size:12px;color:var(--muted);overflow-wrap:anywhere;display:flex;align-items:center;gap:7px;justify-content:center;text-align:center;padding:2px 0}
+    .foot .icon{height:15px;width:15px}
+    @media(min-width:601px){
+      #scatterCard{position:relative}
+      #scatterCard .section-head{padding-right:168px}
+      .read-guide summary{position:absolute;top:29px;right:var(--pad)}
+    }
+    @media(max-width:1050px){
+      :root{--edge:20px;--pad:20px;--space:16px}
+      .flow-body{--gutter:126px}
+      .flow-side div.flow-node .flow-name{font-family:var(--sans);font-size:13px;white-space:normal;line-height:16px;overflow-wrap:anywhere}
+      .flow-tools{gap:9px}
+      .flow-tools select{width:132px}
+      .kpi{padding:16px 18px}
+      .kpi-art{width:64px;height:64px}
+      .kpi .value{font-size:31px}
+      .hero{gap:12px;grid-template-columns:minmax(195px,1fr) minmax(292px,2fr) 194px}
+      .crown{width:42px;height:42px}
+      .winner-name{gap:10px}
+      .hero h2{font-size:21px}
+      .lead-side{padding:16px}
+      .lead-value{font-size:25px}
+      .lead-asin{font-size:19px}
+      .lead-side dd{font-size:15px}
+      th,td{padding:10px 15px}
+    }
+    @media(max-width:940px){
+      #flowCard .section-head{align-items:flex-start;flex-direction:column}
+      .flow-tools{width:100%;gap:14px}
+      .flow-tools label{flex:1}
+      .flow-tools select{flex:1;min-width:0;width:100%}
+      .legend{gap:8px 24px}
+      .kpi{padding:14px}
+      .kpi-art{width:50px;height:50px}
+      .kpi .sub{grid-column:1/-1;font-size:12px}
+      .hero{padding-block:16px}
+      .hero-score strong{font-size:28px}
+    }
+    @media(max-width:790px){
+      :root{--edge:15px;--pad:16px;--space:13px;--radius:13px}
+      .header-inner{gap:14px;padding-block:17px}
+      .header-logo{height:42px}
+      h1{font-size:20px}
+      .canvas{padding-block:17px 30px}
+      .kpis{gap:10px}
+      .kpi{gap:3px 2px}
+      .hero{grid-template-columns:minmax(0,1fr) auto;gap:14px}
+      #winnerContext{order:3;grid-column:1/-1;padding-top:12px;border-top:1px solid var(--line)}
+      #winnerContext>div:first-child:before,#winnerContext>div:last-child:after{display:none}
+      #winnerContext>div:first-child{text-align:left;padding-left:0}
+      #winnerContext>div:last-child{text-align:right;padding-right:0}
+      .section-head,.table-disclosure>summary{padding-block:17px 14px}
+      .section-head h2,.table-disclosure>summary strong{font-size:18px}
+      .section-title,.detail-name{gap:8px}
+      .section-title>.icon,.detail-name>.icon{width:21px;height:21px}
+      .legend{gap:8px 14px;font-size:12px;padding:11px}
+      .legend b{font-size:14px}
+      .legend span{gap:5px}
+      .flow-tools{gap:8px}
+      .flow-tools label{font-size:12px}
+      .read-guide summary{top:23px}
+      .lead-columns{gap:12px}
+      .mobile-scroll-note{display:block}
+      .lead-side{padding:14px}
+      .lead-side dl{gap:6px}
+      .lead-asin{font-size:17px}
+      .lead-value{font-size:22px}
+      .table-tools{padding-block:13px}
+    }
+    @media(max-width:760px){.scatter-wrap{padding:5px 12px 13px}}
+    @media(max-width:720px){
+      .lead-columns{grid-template-columns:1fr}
+      .kpi-art{width:39px;height:39px}
+      .kpi .value{font-size:27px}
+      .kpi h2{font-size:13px}
+      .flow-body{--gutter:106px}
+      .flow-node{padding-right:14px}
+      .flow-side-1 .flow-node{padding-left:14px}
+      .flow-node i{width:7px}
+      .flow-name{font-size:13px}
+      .flow-side div.flow-node .flow-name{font-family:var(--sans);font-size:11.5px;white-space:normal;line-height:13px;letter-spacing:-.025em;overflow-wrap:anywhere}
+      .flow-captions>span:first-child{padding-right:14px}
+      .flow-captions>span:last-child{padding-left:14px}
+      .flow-tools label{flex-direction:column;align-items:flex-start;gap:4px}
+      .flow-tools button{align-self:end}
+      .legend{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:3px;font-size:12px;padding:11px 5px}
+      .legend span{display:block;text-align:center}
+      .legend .swatch{width:8px;height:8px;margin-right:4px}
+      .legend b{display:block;font-size:16px;margin:4px 0 0}
+    }
+    @media(max-width:650px){
+      .header-inner{gap:10px}
+      h1{font-size:18px;line-height:1.4}
+      .header-logo{height:35px}
+      .kpis{grid-template-columns:1fr;gap:0;background:white;border:1px solid var(--border);border-radius:var(--radius)}
+      .kpi{grid-template-areas:"art title value" "art sub value";grid-template-columns:auto 1fr minmax(0,auto);background:none;border:0;box-shadow:none;gap:1px 12px;border-radius:0;margin-inline:var(--pad);padding:11px 0}
+      .kpi+.kpi{border-top:1px solid var(--line)}
+      .kpi-art{width:43px;height:43px}
+      .kpi .value{text-align:right;font-size:25px}
+      .kpi .sub{grid-column:2;font-size:11.5px}
+      .hero-score strong{font-size:26px}
+      .hero-score span{font-size:11.5px}
+      .hero h2{font-size:20px}
+      dd{font-size:17px}
+      .lead-asin{font-size:18px}
+      .lead-value{font-size:24px}
+    }
+    @media(max-width:600px){
+      :root{--edge:12px;--pad:15px;--space:13px}
+      .canvas{padding-top:14px}
+      .header-inner{padding-block:15px}
+      .flow-body{--gutter:94px;padding-inline:10px;padding-bottom:12px}
+      .flow-node{padding-right:11px}
+      .flow-side-1 .flow-node{padding-left:11px}
+      .flow-node i{width:6px}
+      .flow-node strong{font-size:11.5px;line-height:16px;margin-top:1px}
+      .flow-name{font-size:11.5px;line-height:17px}
+      .flow-captions{font-size:12px;margin:12px 0 5px}
+      .flow-captions>span:first-child{padding-right:10px}
+      .flow-captions>span:last-child{padding-left:10px}
+      .flow-total{gap:5px;margin:0 4px;font-size:11px}
+      .flow-tools select{font-size:12px;padding:0 18px 0 8px;min-height:38px}
+      .flow-tools .caret{right:9px;width:7px;height:7px}
+      .flow-tools button{min-height:38px;padding:0 8px;font-size:12px}
+      .flow-tips{font-size:12px;line-height:1.6;margin:4px 3px 0;gap:5px}
+      .flow-tips .icon{width:14px;height:14px}
+      #flowHint{margin-top:4px}
+      .read-guide{font-size:12px;padding-bottom:8px}
+      .read-guide summary{margin:-6px 0 4px 29px}
+      .scatter-wrap svg{height:290px}
+      body:not(.enhanced) #scatter{display:none}
+      body:not(.enhanced) .static-mobile-scatter{display:block}
+      .inspector{grid-template-columns:minmax(0,1fr)}
+      .inspector-values{gap:8px 14px}
+      .inspector .quiet-btn{justify-self:start}
+      .table-disclosure>summary{gap:8px}
+      .table-disclosure>summary strong{font-size:16px}
+      .disclosure-action{padding-inline:10px;gap:9px;font-size:12px}
+      .table-tools{flex-wrap:wrap}
+      .search{width:100%;height:42px}
+      .summary-hint{font-size:11.5px}
+      .foot{font-size:11px}
+      .lead-side dl{gap:4px}
+      dt{font-size:12px}
+    }
+    @media(max-width:480px){
+      h1{font-size:clamp(15px,4.42vw,20px)}
+      .header-logo{width:22%;height:auto}
+      .eyebrow{font-size:11.5px}
+      .hero{grid-template-columns:minmax(0,1fr) auto;gap:12px 5px}
+      .hero h2{font-size:17px}
+      .hero-score span{font-size:10.5px}
+      .crown{width:34px;height:38px}
+      .winner-name{gap:7px}
+      .legend{font-size:11px}
+      .legend b{font-size:15px}
+      .section-head p{font-size:12px}
+    }
+    @media(max-width:375px){
+      :root{--edge:9px;--pad:12px}
+      .header-logo{width:21%}
+      .kpi{gap:1px 7px}
+      .kpi-art{width:36px;height:36px}
+      .kpi .value{font-size:22px}
+      .kpi .sub{font-size:11px}
+      .hero h2{font-size:16px}
+      .hero-score span{font-size:10px}
+      .crown{width:24px}
+      .winner-name{gap:4px}
+      .eyebrow{font-size:10.5px;letter-spacing:-.01em}
+      .hero-score strong{font-size:23px}
+      dd{font-size:15px}
+      .section-head h2{font-size:17px}
+      .flow-body{--gutter:87px;padding-inline:7px}
+      .flow-name{font-size:10.5px}
+      .flow-side div.flow-node .flow-name{font-size:10.5px;letter-spacing:-.045em}
+      .flow-node strong{font-size:10.5px}
+      .flow-captions{font-size:11px}
+      .flow-tools button .icon{display:none}
+      .flow-tools select{font-size:11px;padding-left:5px}
+      .hero-score span{letter-spacing:-.025em}
+      .flow-tools label{font-size:11px}
+      .legend{font-size:10.5px;padding-inline:2px}
+      .legend .swatch{width:6px;height:6px;margin-right:3px}
+      .legend b{font-size:14px}
+      .lead-side{padding:12px}
+      .lead-asin{font-size:16px}
+      .lead-value{font-size:21px}
+      .lead-side dt{font-size:11px}
+      .lead-side dd{font-size:13px}
+      .table-disclosure>summary strong{font-size:15px}
+      .detail-name>.icon{display:none}
+      .disclosure-action{padding-inline:8px}
+    }
+    @media(max-width:338px){
+      .hero-score span{font-size:10px;letter-spacing:-.045em}
+      .hero h2{font-size:15.5px}
+      .hero{padding-inline:10px}
+      .winner-name{gap:5px}
+    }
+    @media(prefers-reduced-motion:reduce){.flow-band{transition:none}}
+
+    /* Keep the row identity in view while scrolling wide tables. */
+    @media(max-width:850px){
+      .data-table tr>:nth-child(2),.flow-table tr>:first-child{position:sticky;left:0;box-shadow:1px 0 var(--border);width:119px;min-width:119px;max-width:119px;white-space:normal;overflow-wrap:anywhere;padding-inline:10px}
+      .data-table td:nth-child(2),.flow-table td:first-child{background:inherit;z-index:1}
+      .data-table th:nth-child(2),.flow-table th:first-child{z-index:3}
+      tbody tr:nth-child(odd):not(:hover):not(.selected){background:white}
+      .table-scroll,.flow-scroll{scroll-padding-left:122px}
+      table{min-width:689px}
+      th,td{padding:11px 12px;font-size:13px}
+    }
+    @media(min-width:601px) and (max-width:1050px){
+      body:not(.enhanced) #scatter{height:auto}
+      body:not(.enhanced) #scatter text{font-size:16px}
+      body:not(.enhanced) #scatter .axis-title,body:not(.enhanced) #scatter .top-label{font-size:14px}
+    }
+
+    @media(max-width:480px){
+      .data-table,.flow-table{table-layout:fixed;min-width:0}
+      .data-table{width:calc(200% + 25px)}
+      .data-table th:nth-child(1){width:52px}
+      .data-table th:nth-child(3){width:calc(100vw - var(--edge) - var(--edge) - 173px)}
+      .data-table th:nth-child(4){width:144px}
+      .flow-table{width:calc(200% + 137px)}
+      .flow-table th:nth-child(2){width:calc(100vw - var(--edge) - var(--edge) - 121px)}
+      .flow-table th:nth-child(3){width:158px}
+      .flow-table th:nth-child(4){width:98px}
+      .data-table th,.flow-table th{font-size:12px}
+      .data-table tr>:nth-last-child(-n+2),.flow-table tr>:nth-last-child(-n+2){padding-inline:7px}
+      .data-table td,.flow-table td{overflow-wrap:anywhere;white-space:normal}
+    }
   </style>
 </head>
 <body>
-  <header class="dashboard-header"><div class="header-inner"><h1>Creative ASIN impact analysis 多变体广告投放分析看板</h1><img class="header-logo" src="__HEADER_LOGO_DATA__" alt="跨境吴老师"></div></header>
+  <svg class="inks" width="0" height="0" aria-hidden="true" style="position:absolute"><defs><linearGradient id="selfInk"><stop stop-color="#0d9c99"/><stop offset="1" stop-color="#24bfa9"/></linearGradient><linearGradient id="crossInk"><stop stop-color="#3f7bec"/><stop offset="1" stop-color="#4375da"/></linearGradient><linearGradient id="outsideInk"><stop stop-color="#f3aa31"/><stop offset="1" stop-color="#ed831a"/></linearGradient></defs></svg>
+  <header class="dashboard-header"><svg class="header-art" aria-hidden="true" viewBox="0 0 844 100" preserveAspectRatio="none"><defs><linearGradient id="wave"><stop stop-color="#2862c1" stop-opacity="0"/><stop offset=".58" stop-color="#558eff" stop-opacity=".35"/><stop offset="1" stop-color="#429deb" stop-opacity=".17"/></linearGradient></defs><g fill="none" stroke="url(#wave)" stroke-width="1"><path d="M0 50 C185 188 319 -92 507 10 S730 123 844 1"/><path d="M0 53 C185 185 319 -85 507 14 S730 118 844 5"/><path d="M0 56 C185 182 319 -78 507 18 S730 113 844 9"/><path d="M0 59 C185 179 319 -71 507 22 S730 108 844 13"/><path d="M0 62 C185 176 319 -64 507 26 S730 103 844 17"/><path d="M0 65 C185 173 319 -57 507 30 S730 98 844 21"/><path d="M0 68 C185 170 319 -50 507 34 S730 93 844 25"/><path d="M0 71 C185 167 319 -43 507 38 S730 88 844 29"/><path d="M0 74 C185 164 319 -36 507 42 S730 83 844 33"/><path d="M0 77 C185 161 319 -29 507 46 S730 78 844 37"/><path d="M0 80 C185 158 319 -22 507 50 S730 73 844 41"/><path d="M0 83 C185 155 319 -15 507 54 S730 68 844 45"/><path d="M0 86 C185 152 319 -8 507 58 S730 63 844 49"/><path d="M0 89 C185 149 319 -1 507 62 S730 58 844 53"/><path d="M0 92 C185 146 319 6 507 66 S730 53 844 57"/><path d="M0 95 C185 143 319 13 507 70 S730 48 844 61"/><path d="M0 98 C185 140 319 20 507 74 S730 43 844 65"/></g></svg><div class="header-inner"><h1>Creative ASIN impact analysis 多变体广告投放分析看板</h1><img class="header-logo" src="__HEADER_LOGO_DATA__" alt="跨境吴老师"></div></header>
   <main class="canvas">
     <section class="kpis" aria-label="关键指标">
-      <article class="card kpi cyan"><h2><button class="metric-info" type="button" data-help="有效行 occurrences 的总和。\n仅保留两个 ASIN 均不为空、occurrences 有效的记录。">有效样本量</button></h2><div class="value" id="kpiOccurrences"><!--STATIC:kpi_occurrences-->__STATIC_KPI_OCCURRENCES__<!--/STATIC:kpi_occurrences--></div><div class="sub" id="kpiRows"><!--STATIC:kpi_rows-->__STATIC_KPI_ROWS__<!--/STATIC:kpi_rows--></div></article>
-      <article class="card kpi blue"><h2><button class="metric-info" type="button" data-help="本次参与评分的投放 ASIN 去重数量。">投放 ASIN</button></h2><div class="value" id="kpiAsins"><!--STATIC:kpi_asins-->__STATIC_KPI_ASINS__<!--/STATIC:kpi_asins--></div><div class="sub">参与本次评分</div></article>
-      <article class="card kpi violet"><h2><button class="metric-info" type="button" data-help="从其它投放 ASIN 导入，并最终购买评分对象 ASIN 的次数。\n不包含买回投放 ASIN 本身的次数。">承接转化总量</button></h2><div class="value" id="kpiInbound"><!--STATIC:kpi_inbound-->__STATIC_KPI_INBOUND__<!--/STATIC:kpi_inbound--></div><div class="sub">来自其它投放 ASIN 的成交</div></article>
+      <article class="card kpi cyan"><h2><button class="metric-info" type="button" data-help="有效行 occurrences 的总和。\n仅保留两个 ASIN 均不为空、occurrences 有效的记录。">有效样本量<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11.2V16m0-8.4v.2"/></svg></button></h2><svg class="kpi-art" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="sheet" x1="0" x2=".8" y1="0" y2="1"><stop stop-color="#8be5de"/><stop offset="1" stop-color="#15a79f"/></linearGradient></defs><circle cx="45" cy="45" r="37" fill="#effbf9"/><g stroke-linejoin="round" stroke-width="2"><path d="M17 60 44 46 71 60 44 74Z" fill="#b3e7e4" stroke="#b3e7e4"/><path d="M17 53 44 39 71 53 44 67Z" fill="#51bdb6" stroke="#51bdb6"/><path d="M17 44 44 30 71 44 44 58Z" fill="#bcf2eb" stroke="#effbf9"/><path d="M17 35 44 21 71 35 44 49Z" fill="url(#sheet)" stroke="#20b0a9" stroke-width="1.4"/></g><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="m35 34 9 4.5 10-5m-14-1 5-2.5"/></g><g fill="#59ccc2"><circle cx="19" cy="20" r="2.4"/><circle cx="76" cy="27" r="1.55"/></g></svg><div class="value" id="kpiOccurrences"><!--STATIC:kpi_occurrences-->__STATIC_KPI_OCCURRENCES__<!--/STATIC:kpi_occurrences--></div><div class="sub" id="kpiRows"><!--STATIC:kpi_rows-->__STATIC_KPI_ROWS__<!--/STATIC:kpi_rows--></div></article>
+      <article class="card kpi blue"><h2><button class="metric-info" type="button" data-help="本次参与评分的投放 ASIN 去重数量。">投放 ASIN<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11.2V16m0-8.4v.2"/></svg></button></h2><svg class="kpi-art" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="box" x2="1" y2="1"><stop stop-color="#bba8ff"/><stop offset="1" stop-color="#937cf4"/></linearGradient></defs><circle cx="45" cy="45" r="37" fill="#f5f2ff"/><path fill="#ded7fc" d="m15 60 28-14 31 16-29 15Z"/><path fill="url(#box)" d="m20 32 24-13 25 13-25 14Z"/><path fill="#a494fc" d="M20 32v27l24 14V46Z"/><path fill="#735bde" d="M44 46v27l25-14V32Z"/><path fill="#e5dfff" d="m29 27 25 14v10l6-3.5V37l-25-13Z"/><path fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" d="m27 51 8 4.5M27 56l5 2.7"/><path d="m69 16 0 8m-4-4h8" fill="none" stroke="#ab99f8" stroke-linecap="round" stroke-width="2.1"/><circle cx="14" cy="33" r="2" fill="#ab99f8"/></svg><div class="value" id="kpiAsins"><!--STATIC:kpi_asins-->__STATIC_KPI_ASINS__<!--/STATIC:kpi_asins--></div><div class="sub">参与本次评分</div></article>
+      <article class="card kpi violet"><h2><button class="metric-info" type="button" data-help="从其它投放 ASIN 导入，并最终购买评分对象 ASIN 的次数。\n不包含买回投放 ASIN 本身的次数。">承接转化总量<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11.2V16m0-8.4v.2"/></svg></button></h2><svg class="kpi-art" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="link" x1="0" y1=".1" x2=".95" y2=".7"><stop stop-color="#7cbbfc"/><stop offset="1" stop-color="#336ceb"/></linearGradient></defs><circle cx="45" cy="45" r="37" fill="#eff5ff"/><path d="M21 61h5c18 0 14-16 31-16h9" fill="none" stroke="#a8caff" stroke-width="7" stroke-linecap="round"/><path d="M21 29h5c18 0 14 16 31 16h9" fill="none" stroke="url(#link)" stroke-width="7" stroke-linecap="round"/><path d="m59 35 10 10-10 10" fill="none" stroke="#336ceb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="29" r="6" fill="#6daafe"/><circle cx="22" cy="61" r="6" fill="#9ec4ff"/><circle cx="22" cy="29" r="2" fill="#fff"/><circle cx="22" cy="61" r="2" fill="#fff"/><g fill="#80baff"><circle cx="57" cy="20" r="2.6"/><circle cx="46" cy="68" r="1.7"/></g></svg><div class="value" id="kpiInbound"><!--STATIC:kpi_inbound-->__STATIC_KPI_INBOUND__<!--/STATIC:kpi_inbound--></div><div class="sub">来自其它投放 ASIN 的成交</div></article>
     </section>
-    <section class="card hero" aria-label="第一名 ASIN"><div><div class="eyebrow">综合优先级 · 第 1 名</div><h2 id="winnerAsin"><!--STATIC:winner_asin-->__STATIC_WINNER_ASIN__<!--/STATIC:winner_asin--></h2><p id="winnerContext"><!--STATIC:winner_context-->__STATIC_WINNER_CONTEXT__<!--/STATIC:winner_context--></p></div><div class="hero-score"><strong id="winnerScore"><!--STATIC:winner_score-->__STATIC_WINNER_SCORE__<!--/STATIC:winner_score--></strong><span>同购率 50% + 承接贡献度 50%</span></div></section>
-    <section class="analysis" aria-label="评分与双维定位">
-      <article class="card" id="rankingCard"><div class="section-head"><div class="section-title"><h2>评分构成排名</h2><p>查看两项指标各自贡献的得分</p></div><div class="segmented" role="group" aria-label="显示排名数量"><button id="top10" disabled data-enhance-control type="button" aria-pressed="true">前 10</button><button id="showAll" disabled data-enhance-control type="button" aria-pressed="false"><!--STATIC:all_label-->__STATIC_ALL_LABEL__<!--/STATIC:all_label--></button></div></div><div class="chart-body"><div class="legend"><span><i class="swatch" style="background:var(--blue)"></i>同购率 × 50%</span><span><i class="swatch" style="background:var(--violet)"></i>承接贡献度 × 50%</span></div><div class="rank-chart" id="rankChart"><!--STATIC:rank_bars-->__STATIC_RANK_BARS__<!--/STATIC:rank_bars--></div><p class="chart-note"><span class="interactive-note">悬停或点击 ASIN 查看得分拆分；排名使用未舍入数值。</span><span class="static-note">完整排名和各项指标可在下方“全部投放 ASIN 明细”中展开查看。</span></p></div></article>
-      <article class="card" id="scatterCard"><div class="section-head"><div class="section-title"><h2>自购效率 × 承接数量</h2><p><span class="interactive-note">点击圆点查看该 ASIN 的表现</span><span class="static-note">横轴看同购率，纵轴看承接数量</span></p></div></div><details class="read-guide"><summary>如何阅读这张图</summary><p>横轴越靠右，同购率越高；纵轴越靠上，承接其它投放的成交越多。纵轴使用对数刻度，以便同时看清不同数量级的 ASIN。粉色圆点为加权得分第 1 名。<span id="zeroGuide"><!--STATIC:zero_guide-->__STATIC_ZERO_GUIDE__<!--/STATIC:zero_guide--></span></p></details><div class="scatter-wrap"><svg id="scatter" viewBox="0 0 1100 380" role="group" aria-label="投放 ASIN 的同购率与承接数量散点图，纵轴为对数刻度"><!--STATIC:scatter_wide-->__STATIC_SCATTER_WIDE__<!--/STATIC:scatter_wide--></svg><svg class="static-mobile-scatter" viewBox="0 0 300 290" role="img" aria-label="投放 ASIN 同购率与承接数量散点图"><!--STATIC:scatter_mobile-->__STATIC_SCATTER_MOBILE__<!--/STATIC:scatter_mobile--></svg></div><div class="inspector" id="inspector" hidden><div><div class="inspector-title"><strong id="selectedAsin"></strong><span id="selectedRank"></span></div><div class="inspector-values" id="selectedMetrics" aria-live="polite"></div></div><button class="quiet-btn" id="closeInspector" type="button">收起详情</button></div></article>
+    <section class="card hero" aria-label="第一名 ASIN"><div class="winner-name"><svg class="crown" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="cupGold" x1="0" x2=".92" y1=".15" y2=".6"><stop stop-color="#ffda72"/><stop offset=".62" stop-color="#ffb730"/><stop offset="1" stop-color="#f3931a"/></linearGradient></defs><g fill="none" stroke="#e89b29" stroke-width="5" stroke-linejoin="round"><path d="M25 19H10q0 28 21 28M62 19h15q0 28-21 28"/></g><path fill="#e8941d" d="M40 47h7l3 17 9 5v4H29v-4l9-5Z"/><path d="M21 14h46c0 20-3 43-23 43S21 34 21 14Z" fill="url(#cupGold)"/><path d="M20 14h48" stroke="#ffcf53" stroke-width="6" stroke-linecap="round"/><path d="m44 21 4 8 9 1.5-6.6 6.3 1.6 9-8-4.1-8 4.1 1.6-9-6.6-6.3 9-1.5Z" fill="#fffbec"/><rect x="24" y="70" width="40" height="7" rx="3.5" fill="#efa92b"/></svg><div><div class="eyebrow">综合优先级 · 第 1 名</div><h2 id="winnerAsin"><!--STATIC:winner_asin-->__STATIC_WINNER_ASIN__<!--/STATIC:winner_asin--></h2></div></div><dl id="winnerContext"><!--STATIC:winner_context-->__STATIC_WINNER_CONTEXT__<!--/STATIC:winner_context--></dl><div class="hero-score"><strong id="winnerScore"><!--STATIC:winner_score-->__STATIC_WINNER_SCORE__<!--/STATIC:winner_score--></strong><span>同购率 50% + 承接贡献度 50%</span></div></section>
+    <section class="analysis" aria-label="变体去向与自购承接表现">
+      <article class="card" id="flowCard"><!--STATIC:flow_panel-->__STATIC_FLOW_PANEL__<!--/STATIC:flow_panel--></article>
+      <article class="card" id="scatterCard"><div class="section-head"><div class="section-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.5v17h18.5"/><g fill="currentColor" stroke="none"><circle cx="8" cy="15" r="1.85"/><circle cx="12.5" cy="10.5" r="2"/><circle cx="18.5" cy="5.2" r="2.25"/><circle cx="17" cy="15" r="1.7"/><circle cx="7" cy="8" r="1.45"/></g></svg><div><h2>自购效率 × 承接数量</h2><p><span class="interactive-note">点击圆点查看该 ASIN 的表现</span><span class="static-note">横轴看同购率，纵轴看承接数量</span></p></div></div></div><details class="read-guide"><summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 3.8 2.5c-.9.55-1.2.9-1.2 2m0 3v.1"/></svg>如何阅读这张图<i class="caret" aria-hidden="true"></i></summary><p>横轴越靠右，同购率越高；纵轴越靠上，承接其它投放的成交越多。纵轴使用对数刻度，以便同时看清不同数量级的 ASIN。粉色圆点为加权得分第 1 名。<span id="zeroGuide"><!--STATIC:zero_guide-->__STATIC_ZERO_GUIDE__<!--/STATIC:zero_guide--></span></p></details><div class="scatter-wrap"><svg id="scatter" viewBox="0 0 1100 380" role="group" aria-label="投放 ASIN 的同购率与承接数量散点图，纵轴为对数刻度"><!--STATIC:scatter_wide-->__STATIC_SCATTER_WIDE__<!--/STATIC:scatter_wide--></svg><svg class="static-mobile-scatter" viewBox="0 0 300 290" role="img" aria-label="投放 ASIN 同购率与承接数量散点图"><!--STATIC:scatter_mobile-->__STATIC_SCATTER_MOBILE__<!--/STATIC:scatter_mobile--></svg></div><div class="inspector" id="inspector" hidden><div><div class="inspector-title"><strong id="selectedAsin"></strong><span id="selectedRank"></span></div><div class="inspector-values" id="selectedMetrics" aria-live="polite"></div></div><button class="quiet-btn" id="closeInspector" type="button">收起详情</button></div></article>
+      <!--STATIC:leaders-->__STATIC_LEADERS__<!--/STATIC:leaders-->
     </section>
-    <details class="card table-disclosure" id="detail"><summary><span><strong>全部投放 ASIN 明细</strong><span class="summary-hint" id="detailSummary"><!--STATIC:detail_summary-->__STATIC_DETAIL_SUMMARY__<!--/STATIC:detail_summary--></span></span><span class="disclosure-action" id="detailAction"><span class="when-closed">展开明细</span><span class="when-open">收起明细</span></span></summary><div class="table-tools"><input class="search" id="search" disabled data-enhance-control type="search" placeholder="搜索 ASIN" aria-label="搜索 ASIN"><span class="count" id="visibleCount"><!--STATIC:visible_count-->__STATIC_VISIBLE_COUNT__<!--/STATIC:visible_count--></span></div><p class="mobile-scroll-note">左右滑动表格，查看承接量、贡献度和加权得分。</p><div class="table-scroll" role="region" tabindex="0" aria-label="投放 ASIN 评分表，可横向滚动"><table class="data-table"><thead><tr><th scope="col"><button disabled data-enhance-control data-sort="rank">排名</button></th><th scope="col"><button disabled data-enhance-control data-sort="asin">投放 ASIN</button></th><th scope="col"><button disabled data-enhance-control data-sort="sr">同购率 SR</button></th><th scope="col"><button disabled data-enhance-control data-sort="inbound">承接量 IN_VOL</button></th><th scope="col"><button disabled data-enhance-control data-sort="contribution">承接贡献度</button></th><th scope="col"><button disabled data-enhance-control data-sort="score">加权得分</button></th></tr></thead><tbody id="tableBody"><!--STATIC:table_rows-->__STATIC_TABLE_ROWS__<!--/STATIC:table_rows--></tbody></table><div class="empty" id="empty" hidden>未找到匹配的投放 ASIN。</div></div><p class="table-footnote" id="roundingNote"><!--STATIC:rounding_note-->__STATIC_ROUNDING_NOTE__<!--/STATIC:rounding_note--></p></details>
-    <footer class="foot" id="sourceFoot"><!--STATIC:source_foot-->__STATIC_SOURCE_FOOT__<!--/STATIC:source_foot--></footer>
+    <details class="card table-disclosure" id="detail"><summary><span class="detail-name"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2.8"/><path d="M3 9h18M3 14.6h18M9 9v11"/></svg><span><strong>全部投放 ASIN 明细</strong><span class="summary-hint" id="detailSummary"><!--STATIC:detail_summary-->__STATIC_DETAIL_SUMMARY__<!--/STATIC:detail_summary--></span></span></span><span class="disclosure-action" id="detailAction"><span class="when-closed">展开明细</span><span class="when-open">收起明细</span><i class="caret" aria-hidden="true"></i></span></summary><div class="table-tools"><input class="search" id="search" disabled data-enhance-control type="search" placeholder="搜索 ASIN" aria-label="搜索 ASIN"><span class="count" id="visibleCount"><!--STATIC:visible_count-->__STATIC_VISIBLE_COUNT__<!--/STATIC:visible_count--></span></div><p class="mobile-scroll-note">左右滑动表格，查看承接量、贡献度和加权得分。</p><div class="table-scroll" role="region" tabindex="0" aria-label="投放 ASIN 评分表，可横向滚动"><table class="data-table"><thead><tr><th scope="col"><button disabled data-enhance-control data-sort="rank">排名</button></th><th scope="col"><button disabled data-enhance-control data-sort="asin">投放 ASIN</button></th><th scope="col"><button disabled data-enhance-control data-sort="sr">同购率 SR</button></th><th scope="col"><button disabled data-enhance-control data-sort="inbound">承接量 IN_VOL</button></th><th scope="col"><button disabled data-enhance-control data-sort="contribution">承接贡献度</button></th><th scope="col"><button disabled data-enhance-control data-sort="score">加权得分</button></th></tr></thead><tbody id="tableBody"><!--STATIC:table_rows-->__STATIC_TABLE_ROWS__<!--/STATIC:table_rows--></tbody></table><div class="empty" id="empty" hidden>未找到匹配的投放 ASIN。</div></div><p class="table-footnote" id="roundingNote"><!--STATIC:rounding_note-->__STATIC_ROUNDING_NOTE__<!--/STATIC:rounding_note--></p></details>
+    <footer class="foot" id="sourceFoot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 20V4a1.5 1.5 0 0 1 2-1.5ZM13 3v5h5M8 12.5h7M8 16.5h5"/></svg><span><!--STATIC:source_foot-->__STATIC_SOURCE_FOOT__<!--/STATIC:source_foot--></span></footer>
   </main>
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
   <script id="dashboardData" type="application/json">__DASHBOARD_DATA__</script>

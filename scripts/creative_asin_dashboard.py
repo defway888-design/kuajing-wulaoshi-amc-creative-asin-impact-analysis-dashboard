@@ -19,8 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ("asin_in_creative", "asin_purchased", "occurrences")
 MAX_SAFE = 2**53 - 1
 TITLE = "Creative ASIN impact analysis 多变体广告投放分析看板"
-STATIC_KEYS = ("kpi_occurrences", "kpi_rows", "kpi_asins", "kpi_inbound", "winner_asin", "winner_context",
-               "winner_score", "all_label", "rank_bars", "zero_guide", "scatter_wide", "scatter_mobile",
+SANKEY = {"version": "1.0.0", "max_advertised_nodes": 6, "purchase_node_limit": 7}
+STATIC_KEYS = ("flow_panel", "kpi_occurrences", "kpi_rows", "kpi_asins", "kpi_inbound", "winner_asin", "winner_context",
+               "winner_score", "leaders", "zero_guide", "scatter_wide", "scatter_mobile",
                "detail_summary", "visible_count", "table_rows", "rounding_note", "source_foot")
 
 class GateError(ValueError):
@@ -37,7 +38,9 @@ def load_bundle(root=ROOT):
     manifest = json.loads(raw)
     if not isinstance(manifest, dict) or not isinstance(manifest.get("version"), str):
         raise GateError("包清单格式无效。")
-    needed = {"scripts/creative_asin_dashboard.py", "assets/dashboard_template.html", "assets/header_logo.jpg",
+    if manifest.get("sankey_contract") != SANKEY:
+        raise GateError("桑基图分组契约版本或阈值与程序不匹配。")
+    needed = {"references/sankey-contract.md", "scripts/creative_asin_dashboard.py", "assets/dashboard_template.html", "assets/header_logo.jpg",
               "assets/dashboard_interactions.js",
               "SKILL.md", "agents/openai.yaml", "references/data-contract.md", "references/layout-contract.md"}
     hashes = manifest.get("sha256", {})
@@ -187,7 +190,8 @@ def inspect_source(source, bundle):
     if errors:
         return report, None
     report["status"] = "ready"
-    return report, {"sources": sorted(sources), "outbound": outbound, "inbound": inbound, "self_purchase": self_purchase, "external": external}
+    return report, {"sources": sorted(sources), "outbound": outbound, "inbound": inbound,
+                    "self_purchase": self_purchase, "external": external, "pairs": pairs}
 
 def round_percent_hundredths(ratio):
     v = ratio * 10000
@@ -230,7 +234,37 @@ def calculate(report, model):
     stats = {k: summary[k] for k in ("raw_rows", "valid_rows", "excluded_rows", "valid_occurrences", "asin_count", "inbound_total")}
     stats.update(self_total=self_total, external_total=model["external"], contribution_total=float(sum(ratios)*100),
                  displayed_contribution_total=sum(round_percent_hundredths(r) for r in ratios)/100)
-    return {"source_name": report["source_name"], "records": records, "stats": stats, "chart": chart_scales(records)}
+    flows = purchase_flows(model, stats)
+    return {"source_name": report["source_name"], "records": records, "stats": stats,
+            "chart": chart_scales(records), "flows": flows,
+            "sankey": {"contract": SANKEY, "focus": focus_plans(flows, set(model["sources"]))}}
+
+FLOW_LABELS = {"self": "买回本 ASIN", "cross": "其他投放 ASIN 承接", "outside": "仅在购买列出现"}
+
+def purchase_flows(model, stats):
+    """Classify original pairs before grouping so 'other' never implies a self purchase."""
+    sources = set(model["sources"])
+    targets, sent, received = defaultdict(int), defaultdict(int), defaultdict(int)
+    for (a, b), value in model["pairs"].items():
+        if value:
+            targets[b] += value
+    flows = []
+    totals = defaultdict(int)
+    for (a, b), value in sorted(model["pairs"].items(), key=lambda item: (-item[1], item[0])):
+        if not value:
+            continue
+        kind = "self" if a == b else "cross" if b in sources else "outside"
+        sent[a] += value
+        if kind == "cross":
+            received[b] += value
+        totals[kind] += value
+        flows.append([a, b, value, kind, percent_text(Fraction(value, model["outbound"][a])),
+                      percent_text(Fraction(value, targets[b]))])
+    if (sum(totals.values()) != stats["valid_occurrences"] or
+            [totals[k] for k in FLOW_LABELS] != [stats["self_total"], stats["inbound_total"], stats["external_total"]] or
+            any(sent[a] != model["outbound"][a] or received[a] != model["inbound"][a] for a in sources)):
+        raise GateError("桑基图与评分统计不一致。")
+    return flows
 
 def chart_scales(records):
     positive = [r["inbound"] for r in records if r["inbound"] > 0]
@@ -248,9 +282,7 @@ def number_text(value):
 
 def detail_text(record):
     d = record["display"]
-    return (f'{record["asin"]}\n同购率 {d["sr"]} × 50% = {d["sr_weight3"]}'
-            f'\n承接贡献度 {d["contribution"]} × 50% = {d["contribution_weight3"]}'
-            f'\n加权得分 {d["score3"]} · 承接量 {number_text(record["inbound"])} 次')
+    return f'同购得分 {d["sr_weight3"]}\n承接得分 {d["contribution_weight3"]}\n综合得分 {d["score3"]}'
 
 def static_scatter(data, width, height):
     """Use the same data scales as the interactive SVG; render before JavaScript."""
@@ -290,24 +322,231 @@ def static_scatter(data, width, height):
         parts.append(element("circle", {"cx": x(r["sr"]), "cy": y(r["inbound"]), "r": 14, "fill": "transparent"}))
         parts.append(element("circle", {"cx": x(r["sr"]), "cy": y(r["inbound"]), "r": 8 if r["rank"] <= 3 else 6, "class": "dot"}))
         parts.append("</g>")
+    # Locate labels, never displace the data points. Mirror this in renderScatter.
+    used = []
     for r in records[:3]:
         label = r["asin"] if width >= 680 and len(r["asin"]) <= 14 else f'#{r["rank"]}'
-        anchor = "start" if x(r["sr"]) - (110 if width >= 680 else 35) < left else "end"
-        parts.append(element("text", {"x": x(r["sr"])+(11 if anchor == "start" else -11),
-                                      "y": max(top+12, y(r["inbound"])-11), "text-anchor": anchor, "class": "top-label"}, label))
+        px, py = x(r["sr"]), y(r["inbound"])
+        span = 8 * len(label) + 4
+        side = -1 if px - 15 - span >= left else 1
+        def position():
+            for shift in (0, -18, 18, -36, 36, -54, 54):
+                mid = py + shift
+                if not top + 3 <= mid <= bottom - 3:
+                    continue
+                for sign in (side, -side):
+                    sx = px + sign * 15
+                    a, b = (sx - span, sx) if sign < 0 else (sx, sx + span)
+                    if a < left or b > width - 4:
+                        continue
+                    if any(a < end+4 and b > start-4 and abs(mid-yy) < 20 for start, end, yy in used):
+                        continue
+                    if any(a-10 < x(t["sr"]) < b+10 and abs(mid-y(t["inbound"])) < 16 for t in records[:3]):
+                        continue
+                    used.append((a, b, mid))
+                    return sx, mid+4, "end" if sign < 0 else "start"
+            return px+side*15, py+4, "end" if side < 0 else "start"
+        sx, sy, anchor = position()
+        parts.append(element("text", {"x": sx, "y": sy, "text-anchor": anchor, "class": "top-label"}, label))
     return "".join(parts)
+
+def flow_groups(amounts, sources, focus=None):
+    """Single grouping rule shared by overview columns and every selectable ASIN."""
+    names = sorted((x for x in amounts if amounts[x] > 0), key=lambda x: (-amounts[x], x))
+    inside = [x for x in names if x in sources]
+    outside = [x for x in names if x not in sources]
+    retained = set(inside)
+    if len(inside) > SANKEY["max_advertised_nodes"]:
+        limit = SANKEY["max_advertised_nodes"] - 1
+        priority = [focus] if focus in retained else []
+        ranked = priority + [x for x in inside if x != focus]
+        retained = set(ranked[:limit])
+    tail = [x for x in inside if x not in retained]
+    merge_outside = len(names) > SANKEY["purchase_node_limit"] and len(outside) > 1
+    groups = [[x] for x in names if x in retained or (x not in sources and not merge_outside)]
+    if tail:
+        groups.append(tail)
+    if merge_outside:
+        groups.append(outside)
+    if (set(x for g in groups for x in g) != set(names) or sum(map(len, groups)) != len(names)
+            or len(tail) == 1 or (focus in inside and focus not in retained)):
+        raise GateError("桑基图分组校验失败。")
+    return names, groups
+
+def focus_plans(flows, sources):
+    """Store compact plans as indices in each filtered list. No client-side ranking."""
+    plans = []
+    for side in (0, 1):
+        amounts = defaultdict(dict)
+        for row in flows:
+            amounts[row[side]][row[1-side]] = row[2]
+        views = {}
+        for focus, counts in amounts.items():
+            order = {x: i for i, x in enumerate(counts)}
+            _, groups = flow_groups(counts, sources, focus)
+            # Unmerged views already follow the sorted pair order.
+            if len(groups) < len(counts):
+                groups.sort(key=lambda g: (len(g) > 1, g[0] not in sources if len(g) > 1 else False, order[g[0]]))
+                views[focus] = [[order[x] for x in group] for group in groups]
+        plans.append(views)
+    return plans
+
+def flow_overview(flows):
+    amounts = [defaultdict(int), defaultdict(int)]
+    for a, b, count, *_ in flows:
+        amounts[0][a] += count
+        amounts[1][b] += count
+    sources = set(amounts[0])
+    ranks, groups = [], []
+    for side in amounts:
+        names, grouped = flow_groups(side, sources)
+        ranks.append(names)
+        groups.append(grouped)
+    # Align the two ends of major self-purchases.
+    left = {g[0]: i for i, g in enumerate(groups[0]) if len(g) == 1}
+    groups[1].sort(key=lambda g: (g[0] not in sources, len(g) > 1,
+                                  left.get(g[0], len(left)) if len(g) == 1 else len(left)))
+    nodes, indices = [], []
+    for i, side in enumerate(groups):
+        column, lookup = [], {}
+        for j, group in enumerate(side):
+            for asin in group:
+                lookup[asin] = j
+            external = group[0] not in sources
+            title = ("仅购买" if external else "其余投放") + f"（{len(group)}）"
+            column.append({"label": group[0] if len(group) == 1 else title,
+                           "single": len(group) == 1, "external": external,
+                           "count": sum(amounts[i][x] for x in group)})
+        nodes.append(column)
+        indices.append(lookup)
+    bundles = defaultdict(int)
+    for a, b, count, kind, *_ in flows:
+        bundles[indices[0][a], indices[1][b], kind] += count
+    return ranks, nodes, bundles
+
+def flow_graph(nodes, bundles, total):
+    # A common count-to-pixel scale keeps both ends of every ribbon equal.
+    scale = (208 if max(map(len, nodes)) <= 3 else 300) / total
+    for column in nodes:
+        for node in column:
+            node["size"] = node["count"] * scale
+            node["span"] = max(40, node["size"])
+    heights = [sum(n["span"] + 14 for n in side) - 14 for side in nodes]
+    height = max(heights) + 4
+    columns = []
+    for side, column in enumerate(nodes):
+        top = (height - heights[side]) / 2
+        labels = []
+        for i, node in enumerate(column):
+            mid = top + node["span"] / 2
+            size = node["size"]
+            node["start"] = mid - size/2
+            node["used"] = 0
+            top += node["span"] + 14
+            name = escape(node["label"], quote=True).replace("\r", "&#13;")
+            cls = " ext" if node["external"] else ""
+            tag = "button" if node["single"] else "div"
+            action = ' type="button" disabled data-enhance-control' if node["single"] else ""
+            labels.append(
+                f'<{tag}{action} class="flow-node{cls}" data-end="{side}" data-idx="{i}" '
+                f'style="top:{mid:.4f}px" title="{name}"><span class="flow-name">{name}</span>'
+                f'<strong>{number_text(node["count"])}</strong><i style="height:{size:.6f}px"></i></{tag}>')
+        columns.append(f'<div class="flow-side flow-side-{side}">{"".join(labels)}</div>')
+    paths = []
+    # Iterate by target within each source and by source within each target.
+    for (i, j, kind), count in sorted(bundles.items()):
+        a, b = nodes[0][i], nodes[1][j]
+        y0, y1 = (n["start"] + n["used"] * scale for n in (a, b))
+        a["used"] += count
+        b["used"] += count
+        thick = count * scale
+        d = (f'M0 {y0:.6f} C460 {y0:.6f} 540 {y1:.6f} 1000 {y1:.6f} '
+             f'v{thick:.12f} C540 {y1+thick:.6f} 460 {y0+thick:.6f} 0 {y0+thick:.6f} Z')
+        desc = (f'{a["label"]} → {b["label"]}\n{FLOW_LABELS[kind]} · {number_text(count)} 次\n'
+                f'占该来源 {percent_text(Fraction(count, a["count"]))} · 占该去向 {percent_text(Fraction(count, b["count"]))}')
+        paths.append((count, f'<path class="flow-band {kind}" data-left="{i}" data-right="{j}" '
+                      f'data-count="{count}" d="{d}"><title>{escape(desc)}</title></path>'))
+    if any(n["used"] != n["count"] for col in nodes for n in col):
+        raise GateError("桑基图节点流量校验失败。")
+    ribbons = "".join(path for _, path in sorted(paths, reverse=True))
+    return (f'<div class="flow-graph" style="height:{height:.4f}px">{columns[0]}'
+            f'<svg class="flow-svg" role="img" aria-label="投放 ASIN 到购买 ASIN 的成交去向" '
+            f'viewBox="0 0 1000 {height:.4f}" preserveAspectRatio="none">{ribbons}</svg>{columns[1]}</div>')
+
+def flow_panel(data):
+    flows, stats = data["flows"], data["stats"]
+    ranks, nodes, bundles = flow_overview(flows)
+    selectors = []
+    for i, label in enumerate(("投放 ASIN", "购买 ASIN")):
+        options = "".join(f'<option value="{k}">{escape(name)}</option>' for k, name in enumerate(ranks[i])).replace("\r", "&#13;")
+        selectors.append(f'<label>{label}<select id="flowSelect{i}" disabled data-enhance-control>'
+                         f'<option value="">全部 {len(ranks[i])} 个</option>{options}</select><i class="caret" aria-hidden="true"></i></label>')
+    legend = "".join(f'<span><i class="swatch {kind}"></i>{FLOW_LABELS[kind]} '
+                     f'<b id="flow-{kind}">{number_text(count)}</b></span>'
+                     for kind, count in zip(FLOW_LABELS, (stats["self_total"], stats["inbound_total"], stats["external_total"])))
+    rows = "".join(
+        f'<tr><td>{escape(a)}</td><td>{escape(b)}</td><td><i class="swatch {kind}"></i>{FLOW_LABELS[kind]}</td>'
+        f'<td>{number_text(v)}</td><td>{out_share}</td><td>{in_share}</td></tr>'
+        for a, b, v, kind, out_share, in_share in flows)
+    limit = SANKEY["max_advertised_nodes"]
+    rule = (f"每侧有成交的投放 ASIN 不超过 {limit} 个时全部单列。{limit+1} 个及以上时保留 {limit-1} 个，其余合并为“其余投放”。"
+            "仅出现在购买列的 ASIN 单独统计。")
+    hint = "两侧分别按成交次数从高到低选取，括号内为 ASIN 数量。"
+    return (
+        '<div class="section-head"><div class="section-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="3" height="8" rx=".9" fill="currentColor" stroke="none"/><rect x="2.5" y="14" width="3" height="7" rx=".9" fill="currentColor" stroke="none"/><rect x="18.5" y="3" width="3" height="6" rx=".9" fill="currentColor" stroke="none"/><rect x="18.5" y="12" width="3" height="9" rx=".9" fill="currentColor" stroke="none"/><path d="M5 5.5H19M5 18.5H19M5 9C12 9 12 14 19 14" stroke-width="2.4"/></svg><div><h2>变体去向桑基图</h2>'
+        '<p>从左到右追踪成交，流带越宽，成交次数越多</p></div></div>'
+        f'<div class="flow-tools">{"".join(selectors)}'
+        '<button type="button" class="quiet-btn" id="flowReset" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v6h6M4 10a8.5 8.5 0 1 1 1.5 7.5"/></svg>重置</button></div></div>'
+        f'<div class="flow-body"><div class="legend">{legend}</div>'
+        '<div class="flow-captions"><span>投放 ASIN</span><span class="flow-total" aria-live="polite" '
+        f'id="flowTotal">{number_text(stats["valid_occurrences"])} 次</span><span>购买 ASIN</span></div>'
+        f'<div id="flowOverview">{flow_graph(nodes, bundles, stats["valid_occurrences"])}</div>'
+        '<div id="flowFocus" hidden></div>'
+        f'<div class="flow-tips"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11.2V16m0-8.4v.2"/></svg><div><p id="flowRule" class="chart-note">{rule}</p>'
+        f'<p id="flowHint" class="chart-note">{hint}<span class="interactive-note">选择投放 ASIN 查看去向，选择购买 ASIN 反查来源。筛选只影响本图和流向明细。</span><span class="static-note">展开流向明细可查看每个 ASIN 的去向和占比。</span></p>'
+        '<button type="button" id="flowExpand" hidden>展开全部流向</button></div></div>'
+        '</div><details id="flowDetail"><summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2.8"/><path d="M3 9h18M3 14.6h18M9 9v11"/></svg>流向明细 <span id="flowCount">'
+        f'{number_text(len(flows))} 条</span><i class="caret" aria-hidden="true"></i></summary><div class="flow-scroll" tabindex="0" role="region" aria-label="成交流向表">'
+        '<table class="flow-table"><thead><tr><th>投放 ASIN</th><th>购买 ASIN</th><th>成交类型</th>'
+        '<th>成交次数</th><th>占该投放成交</th><th>占该购买成交</th></tr></thead>'
+        f'<tbody id="flowRows">{rows}</tbody></table></div></details>')
+
+
+def leaders_panel(records, flows):
+    origins = defaultdict(int)
+    for _, target, _, kind, *_ in flows:
+        if kind == "cross":
+            origins[target] += 1
+    columns = []
+    for key, title in (("sr", "同购率最高"), ("inbound", "承接数量最高")):
+        # Exact ordering keys keep ties stable even when display values round together.
+        best = max(r["sort_values"]["sr"] if key == "sr" else r[key] for r in records)
+        items = []
+        for r in records:
+            if (r["sort_values"]["sr"] if key == "sr" else r[key]) != best:
+                continue
+            d, asin = r["display"], r["asin"]
+            if key == "sr":
+                value = d["sr"]
+                metrics = [("自购次数", number_text(r["self_purchase"]) + " 次"),
+                           ("投放后成交", number_text(r["outbound"]) + " 次"), ("同购得分", d["sr_weight3"])]
+            else:
+                value = number_text(r["inbound"]) + "<small>次</small>"
+                metrics = [("来源 ASIN 数", number_text(origins[asin]) + " 个"),
+                           ("承接贡献度", d["contribution"]), ("承接得分", d["contribution_weight3"])]
+            pairs = "".join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in metrics)
+            items.append(f'<div class="lead-item"><div class="lead-main"><strong class="lead-asin">{escape(asin)}</strong>'
+                         f'<strong class="lead-value">{value}</strong></div><dl>{pairs}</dl></div>')
+        columns.append(f'<section class="lead-side"><h3>{title}</h3>{"".join(items)}</section>')
+    return ('<article class="card" id="leadersCard" aria-labelledby="leadersTitle">'
+            '<div class="section-head"><div class="section-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 19.2H22M4 16.5v-6h4v6m2 0V4h4v12.5m2 0V8h4v8.5" stroke-width="2"/></svg><h2 id="leadersTitle">单项领先商品</h2></div></div>'
+            f'<div class="lead-columns">{"".join(columns)}</div></article>')
 
 def static_slots(data):
     stats, records = data["stats"], data["records"]
-    winner, bars, rows = records[0], [], []
+    winner, rows = records[0], []
     for r in records:
         asin, display = escape(r["asin"], quote=True), r["display"]
-        if r["rank"] <= 10:
-            bars.append(f'<div class="bar-row" data-asin="{asin}"><span class="bar-rank">{r["rank"]:02}</span>'
-                        f'<button type="button" class="bar-asin" disabled title="{escape(detail_text(r), quote=True)}">{asin}</button>'
-                        f'<div class="bar-track" aria-hidden="true"><span class="bar-self" style="width:{r["sr"]/2/data["chart"]["score_max"]*100}%"></span>'
-                        f'<span class="bar-in" style="width:{r["contribution"]/2/data["chart"]["score_max"]*100}%"></span></div>'
-                        f'<span class="bar-val">{display["score"]}</span></div>')
         cells = [("rank", r["rank"]), ("asin", r["asin"]), ("", display["sr"]),
                  ("", number_text(r["inbound"])), ("", display["contribution"]), ("score", display["score3"])]
         rows.append(f'<tr data-asin="{asin}">' + "".join(
@@ -316,8 +555,7 @@ def static_slots(data):
         "kpi_occurrences": number_text(stats["valid_occurrences"]), "kpi_rows": f'{number_text(stats["valid_rows"])} 条有效记录',
         "kpi_asins": number_text(stats["asin_count"]), "kpi_inbound": number_text(stats["inbound_total"]),
         "winner_asin": winner["asin"], "winner_score": winner["display"]["score"],
-        "winner_context": f'同购率 {winner["display"]["sr"]} · 承接 {number_text(winner["inbound"])} 次 · 承接贡献度 {winner["display"]["contribution"]}',
-        "all_label": f'全部 {len(records)}', "detail_summary": f'{len(records)} 个 ASIN · 展开查看完整排名',
+        "detail_summary": f'{len(records)} 个 ASIN · 展开查看完整排名',
         "visible_count": f'显示 {len(records)} / {len(records)}', "source_foot": f'数据来源：{data["source_name"]}',
         "zero_guide": '承接量为 0 的 ASIN 单独放在底部 0 刻度，不参与正数对数缩放。' if data["chart"]["has_zero"] else '',
         "rounding_note": f'排名按未舍入得分、同购率、承接量依次降序确定。承接量合计 {number_text(stats["inbound_total"])}，'
@@ -325,7 +563,11 @@ def static_slots(data):
                          f'{stats["displayed_contribution_total"]:.2f}%，差额来自展示舍入。',
     }
     slots = {key: escape(value, quote=True) for key, value in plain.items()}
-    slots.update(rank_bars="".join(bars), table_rows="".join(rows), scatter_wide=static_scatter(data, 1100, 380),
+    slots['winner_context'] = (
+        f'<div><dt>同购率</dt><dd>{winner["display"]["sr"]}</dd></div>'
+        f'<div><dt>承接</dt><dd>{number_text(winner["inbound"])}<small>次</small></dd></div>'
+        f'<div><dt>承接贡献度</dt><dd>{winner["display"]["contribution"]}</dd></div>')
+    slots.update(flow_panel=flow_panel(data), leaders=leaders_panel(records, data["flows"]), table_rows="".join(rows), scatter_wide=static_scatter(data, 1100, 380),
                  scatter_mobile=static_scatter(data, 300, 290))
     return {"__STATIC_"+key.upper()+"__": value for key, value in slots.items()}
 

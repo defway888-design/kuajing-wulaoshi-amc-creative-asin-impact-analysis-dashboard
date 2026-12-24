@@ -92,6 +92,118 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(data["stats"]["contribution_total"], 100)
         self.assertEqual((data["chart"]["has_zero"], data["chart"]["sr_max"], data["chart"]["score_max"]), (True, 60, 60))
 
+    def test_sankey_cutoff_and_ties_do_not_depend_on_csv_order(self):
+        for size in (5, 6, 7, 8):
+            names = [f"T{i}" for i in range(size)]
+            lines = [f"{x},{y},1\n" for x in names for y in names]
+            outputs = []
+            for order in (lines, reversed(lines)):
+                _, report, model = self.inspect(HEADER + "".join(order))
+                data = app.calculate(report, model)
+                outputs.append(app.render(data, self.bundle))
+                _, nodes, _ = app.flow_overview(data["flows"])
+                for side in nodes:
+                    listed = [n["label"] for n in side if n["single"]]
+                    self.assertEqual(listed, names if size <= 6 else names[:5])
+                    tails = [n for n in side if not n["single"]]
+                    self.assertEqual([n["count"] for n in tails], [] if size <= 6 else [(size-5)*size])
+                for side, plans in enumerate(data["sankey"]["focus"]):
+                    if size <= 6:
+                        self.assertEqual(plans, {})
+                        continue
+                    # Last ASIN is self. Its own place is reserved on both ends.
+                    plan = plans[names[-1]]
+                    self.assertIn([size-1], plan)
+                    self.assertIn(list(range(4, size-1)), plan)
+                    self.assertEqual(sorted(i for group in plan for i in group), list(range(size)))
+            self.assertEqual(outputs[0], outputs[1])
+
+    def test_purchase_only_destinations_are_not_advertised_nodes(self):
+        names = [f"T{i}" for i in range(7)]
+        lines = [f"{x},Z,12\n" for x in names] + [f"{x},W,10\n" for x in names]
+        lines += [f"T0,T{i},1\n" for i in range(6)]
+        _, report, model = self.inspect(HEADER + "".join(lines))
+        data = app.calculate(report, model)
+        _, nodes, _ = app.flow_overview(data["flows"])
+        self.assertEqual([x["label"] for x in nodes[0] if not x["single"]], ["其余投放（2）"])
+        self.assertEqual([x["label"] for x in nodes[1] if not x["single"]], ["仅购买（2）"])
+        for side, asin in [(0, "T0"), (1, "Z")]:
+            plan = data["sankey"]["focus"][side][asin]
+            subset = [r for r in data["flows"] if r[side] == asin]
+            merged = [[subset[i][1-side] for i in g] for g in plan if len(g) > 1]
+            self.assertEqual(merged, [["Z", "W"]] if side == 0 else [["T5", "T6"]])
+        self.assertTrue(all(r["asin"] in names for r in data["records"]))
+
+    def test_sankey_contract_drift_is_blocked(self):
+        copied = self.path/"changed"
+        shutil.copytree(ROOT, copied)
+        manifest = copied/"manifest.json"
+        config = json.loads(manifest.read_bytes())
+        config["sankey_contract"]["max_advertised_nodes"] = 9
+        manifest.write_bytes(app.json_bytes(config))
+        with self.assertRaises(app.GateError):
+            app.load_bundle(copied)
+        manifest.write_bytes((ROOT/"manifest.json").read_bytes())
+        (copied/"references/sankey-contract.md").write_bytes(b"wrong")
+        with self.assertRaises(app.GateError):
+            app.load_bundle(copied)
+
+    def test_leaders_are_independent_static_and_tie_safe(self):
+        _, report, model = self.inspect()
+        data = app.calculate(report, model)
+        html = app.render(data, self.bundle).decode()
+        page = StaticReport(html)
+        self.assertLess(html.index('id="scatterCard"'), html.index('id="leadersCard"'))
+        self.assertNotIn('id="rankingCard"', html)
+        self.assertIn("同购率最高B0TEST0001", page.ids["leadersCard"])
+        self.assertIn("承接数量最高B0TEST0002", page.ids["leadersCard"])
+        self.assertIn("来源 ASIN 数2 个", page.ids["leadersCard"])
+        _, report, model = self.inspect(HEADER + "A,B,2\nB,A,2\n")
+        data = app.calculate(report, model)
+        self.assertEqual(app.leaders_panel(data["records"], data["flows"]).count('class="lead-item"'), 4)
+
+    def test_sankey_preserves_pairs_and_different_share_denominators(self):
+        _, report, model = self.inspect(GOOD + "B0TEST0002,ONLYZERO,0\n,B0TEST0001,9999\n")
+        data = app.calculate(report, model)
+        flows = {(a, b): (v, kind, out, incoming) for a, b, v, kind, out, incoming in data["flows"]}
+        self.assertEqual(len(flows), 7)
+        self.assertEqual(flows["B0TEST0001", "B0TEST0002"], (20, "cross", "20.00%", "44.44%"))
+        self.assertEqual(flows["B0TEST0001", "B0OTHER001"], (20, "outside", "20.00%", "100.00%"))
+        self.assertEqual(flows["B0TEST0001", "B0TEST0001"], (60, "self", "60.00%", "75.00%"))
+        self.assertEqual(sum(v[0] for v in flows.values()), 150)
+        self.assertEqual(sum(v[0] for v in flows.values() if v[1] == "cross"), 45)
+
+    def test_grouped_ribbons_retain_original_purchase_type(self):
+        # The same two 'other' nodes have both self and cross purchases.
+        text = HEADER + "".join(f"A{i},A{i},100\n" for i in range(5))
+        text += "X,X,3\nY,Y,5\nX,Y,1\nY,X,2\nY,OTHER,7\nY,OTHER2,1\n"
+        _, report, model = self.inspect(text)
+        data = app.calculate(report, model)
+        _, nodes, bands = app.flow_overview(data["flows"])
+        self.assertEqual((bands[5, 5, "self"], bands[5, 5, "cross"], bands[5, 6, "outside"]), (8, 3, 8))
+        for end, side in enumerate(nodes):
+            self.assertEqual(sum(n["count"] for n in side), 519)
+            for idx, node in enumerate(side):
+                self.assertEqual(sum(v for k, v in bands.items() if k[end] == idx), node["count"])
+
+    def test_scriptless_sankey_and_detail_are_complete(self):
+        import re
+        import xml.etree.ElementTree as ET
+        _, report, model = self.inspect()
+        data = app.calculate(report, model)
+        html = re.sub(r'<script\b[^>]*>.*?</script>', '', app.render(data, self.bundle).decode(), flags=re.S)
+        self.assertLess(html.index('id="flowCard"'), html.index('id="scatterCard"'))
+        svg = ET.fromstring(re.search(r'<svg class="flow-svg".*?</svg>', html, re.S)[0])
+        paths = svg.findall('path')
+        self.assertEqual(sum(int(p.get("data-count")) for p in paths), 150)
+        self.assertEqual(len(paths), 7)
+        for path in paths:
+            size = float(path.get("d").split(" v")[1].split()[0])
+            self.assertAlmostEqual(size / int(path.get("data-count")), 300 / 150)
+        body = ET.fromstring(re.search(r'<tbody id="flowRows">.*?</tbody>', html, re.S)[0])
+        self.assertEqual([(r[0].text, r[1].text, int(r[3].text)) for r in body],
+                         [(r[0], r[1], r[2]) for r in data["flows"]])
+
     def test_exclude_either_empty_asin_and_nonnumeric_rows(self):
         text = GOOD + ",B0TEST0001,12\nB0TEST0001,,13\nB0TEST0001,B0TEST0002,bad\nB0TEST0001,B0TEST0002,NaN\nB0TEST0001,B0TEST0002,Infinity\nB0TEST0001,B0TEST0002,0\n"
         _, report, model = self.inspect(text)
@@ -235,7 +347,7 @@ class WorkflowTests(unittest.TestCase):
         html = app.render(data, self.bundle).decode('utf-8')
         self.assertEqual(len(StaticReport(html).rows), 30)
         slots = app.static_slots(data)
-        self.assertEqual(slots['__STATIC_RANK_BARS__'].count('class="bar-row"'), 10)
+        self.assertIn('class="flow-band cross"', slots['__STATIC_FLOW_PANEL__'])
         for width, height in ((1100, 380), (300, 290)):
             svg = ET.fromstring('<svg>' + app.static_scatter(data, width, height) + '</svg>')
             circles = [e for e in svg.iter('circle') if e.get('class') == 'dot']
@@ -243,6 +355,23 @@ class WorkflowTests(unittest.TestCase):
             for e in circles:
                 self.assertTrue(0 <= float(e.get('cx')) <= width)
                 self.assertTrue(0 <= float(e.get('cy')) <= height)
+
+    def test_layout_static_winner_and_tied_labels(self):
+        import xml.etree.ElementTree as ET
+        text = HEADER + "".join(f"{a},{b},10\n" for a in "ABC" for b in "ABC")
+        _, report, model = self.inspect(text)
+        data = app.calculate(report, model)
+        values = ET.fromstring("<dl>" + app.static_slots(data)["__STATIC_WINNER_CONTEXT__"] + "</dl>")
+        self.assertEqual(["".join(v.itertext()) for v in values],
+                         ["同购率33.33%", "承接20次", "承接贡献度33.33%"])
+        for width, height in ((1100, 380), (300, 290)):
+            chart = ET.fromstring("<svg>" + app.static_scatter(data, width, height) + "</svg>")
+            marks = chart.findall(".//circle[@class='dot']")
+            labels = chart.findall(".//text[@class='top-label']")
+            self.assertEqual(len(labels), 3)
+            self.assertEqual(len(marks), 3)
+            self.assertEqual(len({(m.get("cx"), m.get("cy")) for m in marks}), 1)
+            self.assertEqual(len({(n.get("x"), n.get("y")) for n in labels}), 3)
 
     def test_exact_rounding_and_displayed_total(self):
         _, report, model = self.inspect(HEADER+"A,A,201\nA,B,19799\nB,A,201\nB,B,19799\n")
